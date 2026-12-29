@@ -28,12 +28,14 @@ Wrong signer/older release; interrupted transfer; process killed during publish;
 - [ ] Create and back up private signing credentials locally; build signed release APK and x64 MSIX. Verify with apksigner and Windows certificate tools. Test fresh install, upgrade and retained user data.
 
 ## Task 4: Distribution
-- [ ] Implement WSL server with signed manifest, TLS, atomic publication, bounded retention and read-only serving. Test corrupt artifacts, wrong signatures, missing files, rollback and traversal.
+- [x] Implement WSL-compatible signed manifest, TLS, atomic publication and read-only serving. Eight independent local tests pass.
+- [ ] Implement bounded retention, tampered artifact client handling and real WSL deployment.
 - [ ] Use Windows scheduled task and WSL service to start on logon. Restrict firewall to trusted LAN. Confirm Android reachability and persistence through sleep/restart.
 - [ ] Enable MSIX App Installer update URL and Android PackageInstaller update flow with signature/hash checks, no downgrade. Test offline, canceled install, interrupted transfer and no action vs confirmation.
 
 ## Task 5: Synchronization
-- [ ] Scheduled fetch of both upstreams; update integration only after conflict-free merge. Review PR candidates individually, preserve attribution. Run checks before promotion to personal/stable.
+- [x] Implement conflict-safe sync helper for both upstreams; three local Git tests pass.
+- [ ] Schedule sync on actual WSL; verify CI, review PR candidates individually, preserve attribution. Run checks before promotion to personal/stable.
 - [ ] Review #2283, #3030, #3059, #3076 (core + relay), #3164, #3050, #3081, #2927, #2922 and newly opened PRs. Reject duplicates or untested risks.
 
 ## Task 6: Release gate
@@ -42,3 +44,5 @@ Wrong signer/older release; interrupted transfer; process killed during publish;
 
 ## Current environmental blocker (2026-12-29)
 Remote Linux shell has JDK 21 but no Android SDK or Windows machine; direct Git clone failed TLS certificate verification. Do not disable certificate verification. Patches staged through GitHub connector; not compiled or runtime tested. Real WSL deployment and signing require the owner's development host.
+
+Integration commit 5955b9f7e8d39bb8b8d6b7d3bff6b866eebe2df3 contains P0 patches. Release store commit ac9ce938ea7db46ad06e82336b48b61e07afb24a contains locally tested server components. CI workflow added in 7ff94234858b449e9f388746f86bea1f8522f72b; no runner result available at time of writing.
