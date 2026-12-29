@@ -1,0 +1,57 @@
+name: Personal integration checks (unsigned candidates)
+on:
+  push:
+    branches: [personal/integration]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: personal-integration-tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  release-store:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - run: python3 -m unittest discover -s server/personal-updates -v
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: microsoft
+          cache: gradle
+      - name: Generate library metadata
+        run: ./gradlew exportLibraryDefinitions
+      - name: Compile, unit test and assemble development APK
+        run: ./gradlew :androidApp:testDebugUnitTest :media3:testDebugUnitTest :androidApp:assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-debug-candidate-not-for-daily-use
+          path: androidApp/build/outputs/apk/debug/**/*.apk
+          if-no-files-found: error
+          retention-days: 7
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: microsoft
+          cache: gradle
+      - name: Generate library metadata
+        run: .\gradlew.bat exportLibraryDefinitions
+      - name: JVM tests and Windows compilation
+        run: .\gradlew.bat :composeApp:jvmTest :desktopApp:compileKotlinJvm --no-daemon
