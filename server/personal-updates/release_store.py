@@ -1,0 +1,140 @@
+"""Personal fork release storage. This does not sign APK/MSIX packages or approve builds."""
+import argparse
+import base64
+import binascii
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+
+ROUTE = re.compile(r"/releases/[1-9][0-9]*/(?:android\.apk|windows\.msix)")
+SHA = re.compile(r"[0-9a-f]{40}")
+MAX_MANIFEST = 65536
+
+def verify_manifest(data: bytes, public_key: Path) -> dict:
+    """Verify exact payload bytes against an independently trusted RSA public key."""
+    if len(data) > MAX_MANIFEST:
+        raise ValueError("Manifest too large")
+    try:
+        envelope = json.loads(data)
+        payload = base64.b64decode(envelope["payload"], validate=True)
+        signature = base64.b64decode(envelope["signature"], validate=True)
+    except (ValueError, KeyError, TypeError, binascii.Error) as exc:
+        raise ValueError("Invalid envelope") from exc
+    with tempfile.TemporaryDirectory() as tmp:
+        sigfile = Path(tmp) / "signature"
+        sigfile.write_bytes(signature)
+        result = subprocess.run(["openssl","dgst","-sha256","-verify",str(public_key),"-signature",str(sigfile)],input=payload,capture_output=True)
+    if result.returncode:
+        raise ValueError("Invalid manifest signature")
+    manifest = json.loads(payload)
+    if not isinstance(manifest,dict) or manifest.get("schema") != 1 or type(manifest.get("version")) is not int or manifest["version"] < 1:
+        raise ValueError("Invalid manifest schema/version")
+    return manifest
+
+def _copy_artifact(src: Path, dest: Path) -> dict:
+    digest = hashlib.sha256()
+    count = 0
+    with src.open("rb") as source, dest.open("xb") as target:
+        while chunk := source.read(1024 * 1024):
+            target.write(chunk)
+            digest.update(chunk)
+            count += len(chunk)
+        target.flush()
+        os.fsync(target.fileno())
+    if count == 0:
+        raise ValueError("Empty artifact")
+    return {"size":count,"sha256":digest.hexdigest()}
+
+def _sync_dir(path: Path) -> None:
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+def publish(root: Path, version: int, apk: Path, msix: Path, private_key: Path, public_key: Path, app_sha: str, core_sha: str) -> dict:
+    """Publish a pair of externally signed, QA-approved artifacts; latest is replaced atomically."""
+    root = root.resolve()
+    if type(version) is not int or version < 1 or version > 2_100_000_000:
+        raise ValueError("Invalid release version")
+    if not SHA.fullmatch(app_sha) or not SHA.fullmatch(core_sha):
+        raise ValueError("Expected full commit SHAs")
+    if private_key.resolve().is_relative_to(root):
+        raise ValueError("Private key cannot be in release store")
+    for src, suffix in ((apk,".apk"),(msix,".msix")):
+        if src.suffix.lower() != suffix or not src.is_file():
+            raise ValueError(f"Missing {suffix} artifact")
+    root.mkdir(parents=True,exist_ok=True)
+    releases = root / "releases"
+    releases.mkdir(exist_ok=True)
+    latest = root / "latest.json"
+    with (root / ".publish.lock").open("a") as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        if latest.exists() and version <= verify_manifest(latest.read_bytes(),public_key)["version"]:
+            raise ValueError("Release version must increase")
+        final = releases / str(version)
+        if final.exists():
+            raise ValueError("Release directory already exists; inspect before retrying")
+        staging = Path(tempfile.mkdtemp(prefix=".stage-",dir=releases))
+        pending = None
+        try:
+            staging.chmod(0o755)
+            artifacts = {}
+            for platform,src,name in (("android",apk,"android.apk"),("windows",msix,"windows.msix")):
+                artifacts[platform] = _copy_artifact(src,staging/name)
+                artifacts[platform]["path"] = f"releases/{version}/{name}"
+            manifest = {"schema":1,"version":version,"app_commit":app_sha,"core_commit":core_sha,"artifacts":artifacts}
+            payload = json.dumps(manifest,sort_keys=True,separators=(",",":")).encode()
+            signature = subprocess.run(["openssl","dgst","-sha256","-sign",str(private_key)],input=payload,check=True,capture_output=True).stdout
+            envelope = json.dumps({"payload":base64.b64encode(payload).decode(),"signature":base64.b64encode(signature).decode()},separators=(",",":")).encode()
+            verify_manifest(envelope,public_key)
+            _sync_dir(staging)
+            os.rename(staging,final)
+            _sync_dir(releases)
+            with tempfile.NamedTemporaryFile(dir=root,prefix=".latest-",delete=False) as out:
+                pending = Path(out.name)
+                os.fchmod(out.fileno(), 0o644)
+                out.write(envelope)
+                out.flush()
+                os.fsync(out.fileno())
+            os.replace(pending,latest)
+            _sync_dir(root)
+            return manifest
+        finally:
+            if staging.exists():
+                shutil.rmtree(staging)
+            if pending is not None and pending.exists():
+                pending.unlink()
+
+def resolve_asset(root: Path, route: str) -> Path:
+    """Allowlist URL paths; no directory listings or access to staging/signing files."""
+    if route != "/latest.json" and not ROUTE.fullmatch(route):
+        raise ValueError("Unknown route")
+    root = root.resolve()
+    candidate = root / route[1:]
+    actual = candidate.resolve()
+    if not actual.is_relative_to(root) or actual != candidate:
+        raise ValueError("Symlink or out-of-store path")
+    if not actual.is_file():
+        raise FileNotFoundError(route)
+    return actual
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    for name in ("root","apk","msix","private-key","public-key"):
+        parser.add_argument("--"+name,type=Path,required=True)
+    parser.add_argument("--version",type=int,required=True)
+    parser.add_argument("--app-sha",required=True)
+    parser.add_argument("--core-sha",required=True)
+    parser.add_argument("--qa-approved",action="store_true",required=True,help="Confirm real platform signing and QA gates have passed.")
+    args=parser.parse_args()
+    print(json.dumps(publish(args.root,args.version,args.apk,args.msix,args.private_key,args.public_key,args.app_sha,args.core_sha),indent=2))
+
+if __name__ == "__main__":
+    main()
