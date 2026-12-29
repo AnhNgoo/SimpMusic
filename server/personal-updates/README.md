@@ -27,3 +27,46 @@ python3 https_server.py --root /srv/ag-player/releases-store --bind PRIVATE_LAN_
 ```
 
 Next: integrate platform-native updaters, MSIX .appinstaller endpoint, pinned manifest key, boot-time services, trusted LAN client configuration, retention and real device QA. Do not use this module as a production release pipeline until those gates pass.
+
+## Native Windows App Installer channel (candidate)
+
+Windows 11 can use the platform's App Installer service instead of a custom process
+that downloads and runs arbitrary executables. The descriptor requests an update
+check on launch and periodic background checks, without blocking activation or
+permitting downgrade. Windows decides actual check timing; this is not a promise
+of immediate background update when the laptop starts.
+
+Before enabling this channel, complete AG Player application branding and runtime
+data isolation, build/verify a distinct signed x64 MSIX, and perform C:/D: install,
+upgrade, preservation and coexistence tests. The metadata extractor checks
+AppxManifest.xml and the presence of a nonempty AppxSignature.p7x, **not** the
+cryptographic MSIX signature. The test MSIX fixtures have fake signature bytes;
+real Windows signature verification remains a release gate.
+
+On the owner workstation, after independent verification using Windows signing
+tools, add these arguments to the same release-store publish command:
+
+    --windows-base-url https://ag-player.local:8443 --windows-publisher "CN=YOUR EXACT VERIFIED PUBLISHER"
+
+Use the actual stable LAN DNS origin and certificate subject, not the example.
+The publisher pins the exact package identity AgPlayer, publisher, x64 architecture
+and URL on subsequent publishes. The MSIX's real four-part version must increase
+independently of the manifest's integer release id.
+
+Start the HTTPS server with the additional argument:
+
+    --manifest-public-key /path/outside/store/manifest-public.pem
+
+With the public key configured and valid signed metadata published, the new
+stable endpoint is `/ag-player.appinstaller`. It is generated per request from
+the same atomically published signed manifest as the APK release; an invalid
+signature or missing/mismatched package fails closed. The immutable `.msix`
+URL supports single-byte ranges and the Windows MIME type.
+
+Before the first install, validate the release signer's certificate/identity
+and deploy trust through the normal, explicit Windows trust mechanism. Download
+and open the `.appinstaller` file over trusted HTTPS, or use
+`scripts/windows/Install-AGPlayer.ps1` with its explicit expected Publisher.
+No automatic installation of certificates, policy bypass, uninstallation or
+downgrade is performed. The old `scripts/windows/install.bat` now refuses to
+remove previous applications and is not the AG Player channel installer.
