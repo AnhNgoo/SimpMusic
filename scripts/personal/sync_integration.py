@@ -33,6 +33,12 @@ def sync_one(repo: Path, upstream_branch: str, *, push: bool=False) -> str:
         if result.returncode==0:
             git(repo,"merge","--abort")
         raise
+    # Pinned submodule updates are part of the integration snapshot. Never build
+    # or push an app checkout with an outdated submodule working tree.
+    git(repo,"submodule","sync","--recursive")
+    git(repo,"submodule","update","--init","--recursive","--checkout")
+    if git(repo,"status","--porcelain","--ignore-submodules=none"):
+        raise SyncError("Integration is not clean after submodule update")
     if push:
         git(repo,"push","origin",f"HEAD:refs/heads/{BRANCH}")
     return git(repo,"rev-parse","HEAD")

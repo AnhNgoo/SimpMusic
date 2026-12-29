@@ -1,4 +1,6 @@
 import subprocess
+import os
+from unittest.mock import patch
 import tempfile
 import unittest
 from pathlib import Path
@@ -62,3 +64,25 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(git(self.work,"rev-parse","HEAD"),before)
         self.assertEqual(git(self.work,"status","--porcelain"),"")
         self.assertEqual(git(self.origin,"rev-parse","personal/integration"),before)
+
+    def test_sync_checkout_updates_pinned_submodule(self):
+        module=Path(self.tmp.name)/"module"
+        module.mkdir()
+        git(module,"init","-b","dev")
+        git(module,"config","user.email","test@example.invalid")
+        git(module,"config","user.name","Test")
+        (module/"version").write_text("one")
+        git(module,"add","version")
+        git(module,"commit","-m","module v1")
+        git(self.up,"-c","protocol.file.allow=always","submodule","add",str(module),"core")
+        git(self.up,"commit","-am","add core")
+        with patch.dict(os.environ, {"GIT_ALLOW_PROTOCOL":"file"}):
+            sync_one(self.work,"dev",push=True)
+        (module/"version").write_text("two")
+        git(module,"commit","-am","module v2")
+        git(self.up/"core","pull","--ff-only")
+        git(self.up,"commit","-am","bump core")
+        with patch.dict(os.environ, {"GIT_ALLOW_PROTOCOL":"file"}):
+            sync_one(self.work,"dev",push=True)
+        self.assertEqual((self.work/"core"/"version").read_text(),"two")
+        self.assertEqual(git(self.work,"status","--porcelain","--ignore-submodules=none"),"")
