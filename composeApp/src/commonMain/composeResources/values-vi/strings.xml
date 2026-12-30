@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="top_result">Kết quả hàng đầu</string>
     <string name="ag_update_installing">Đang chuẩn bị bản cập nhật trong Windows…</string>
     <string name="ag_update_staged">Windows đã tiếp nhận bản cập nhật. Bản mới sẽ có hiệu lực trong lần mở AG Player tiếp theo.</string>
     <string name="ag_update_install_fallback">Windows chưa thể tự chuẩn bị bản cập nhật. Hãy mở App Installer để tiếp tục.</string>

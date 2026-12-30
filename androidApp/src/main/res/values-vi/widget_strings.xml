@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_turntable_label">Đĩa than</string>
+    <string name="widget_turntable_description">Ảnh bìa kèm nút phát và chuyển bài</string>
+    <string name="widget_playlists_label">Danh sách phát</string>
+    <string name="widget_playlists_description">Đang phát kèm điều khiển và danh sách mới thêm</string>
+    <string name="widget_insights_label">Thống kê nghe nhạc</string>
+    <string name="widget_insights_description">Thời gian nghe, lượt phát, bài hát và nghệ sĩ hàng đầu 30 ngày</string>
+    <string name="widget_insights_time">thời gian nghe</string>
+    <string name="widget_insights_plays">lượt phát</string>
+    <string name="widget_insights_top_songs">Bài hát hàng đầu · 30 ngày</string>
+    <string name="widget_insights_top_artists">Nghệ sĩ hàng đầu · 30 ngày</string>
+    <string name="widget_recently_added">Mới thêm gần đây</string>
+    <string name="qs_tile_recognize_song">Nhận diện bài hát</string>
+</resources>

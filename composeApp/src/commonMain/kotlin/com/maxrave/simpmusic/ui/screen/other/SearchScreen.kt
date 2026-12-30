@@ -827,6 +827,12 @@ fun SearchScreen(
 
                                             Crossfade(targetState = currentResults.isNotEmpty()) {
                                                 if (it) {
+                                                    val (topResult, listResults) =
+                                                        if (searchScreenState.searchType == SearchType.ALL) {
+                                                            splitSearchTopResult(currentResults)
+                                                        } else {
+                                                            null to currentResults
+                                                        }
                                                     LazyColumn(
                                                         contentPadding =
                                                             PaddingValues(
@@ -837,7 +843,69 @@ fun SearchScreen(
                                                             ),
                                                         state = resultsState,
                                                     ) {
-                                                        items(currentResults) { result ->
+                                                        if (topResult != null) {
+                                                            item(key = "search_top_result") {
+                                                                val topPlaying =
+                                                                    (topResult as? SongsResult)?.videoId == currentVideoId ||
+                                                                        (topResult as? VideosResult)?.videoId == currentVideoId
+                                                                SearchTopResultCard(
+                                                                    result = topResult,
+                                                                    isPlaying = topPlaying,
+                                                                    onClick = {
+                                                                        when (topResult) {
+                                                                            is SongsResult -> {
+                                                                                val firstTrack = topResult.toTrack()
+                                                                                searchViewModel.setQueueData(
+                                                                                    QueueData.Data(
+                                                                                        listTracks = arrayListOf(firstTrack),
+                                                                                        firstPlayedTrack = firstTrack,
+                                                                                        playlistId = "RDAMVM${topResult.videoId}",
+                                                                                        playlistName =
+                                                                                            "\"${searchText}\" ${
+                                                                                                getStringBlocking(
+                                                                                                    Res.string.in_search,
+                                                                                                )
+                                                                                            }",
+                                                                                        playlistType = PlaylistType.RADIO,
+                                                                                        continuation = null,
+                                                                                    ),
+                                                                                )
+                                                                                searchViewModel.loadMediaItem(firstTrack, Config.SONG_CLICK)
+                                                                            }
+                                                                            is VideosResult -> {
+                                                                                val firstTrack = topResult.toTrack()
+                                                                                searchViewModel.setQueueData(
+                                                                                    QueueData.Data(
+                                                                                        listTracks = arrayListOf(firstTrack),
+                                                                                        firstPlayedTrack = firstTrack,
+                                                                                        playlistId = "RDAMVM${topResult.videoId}",
+                                                                                        playlistName =
+                                                                                            "\"${searchText}\" ${
+                                                                                                getStringBlocking(
+                                                                                                    Res.string.in_search,
+                                                                                                )
+                                                                                            }",
+                                                                                        playlistType = PlaylistType.RADIO,
+                                                                                        continuation = null,
+                                                                                    ),
+                                                                                )
+                                                                                searchViewModel.loadMediaItem(firstTrack, Config.SONG_CLICK)
+                                                                            }
+                                                                            is AlbumsResult -> navController.navigate(AlbumDestination(topResult.browseId))
+                                                                            is ArtistsResult -> navController.navigate(ArtistDestination(topResult.browseId))
+                                                                            is PlaylistsResult ->
+                                                                                if (topResult.resultType == "Podcast") {
+                                                                                    navController.navigate(PodcastDestination(topResult.browseId))
+                                                                                } else {
+                                                                                    navController.navigate(PlaylistDestination(topResult.browseId))
+                                                                                }
+                                                                            else -> {}
+                                                                        }
+                                                                    },
+                                                                )
+                                                            }
+                                                        }
+                                                        items(listResults) { result ->
                                                             when (result) {
                                                                 is SongsResult -> {
                                                                     SongFullWidthItems(

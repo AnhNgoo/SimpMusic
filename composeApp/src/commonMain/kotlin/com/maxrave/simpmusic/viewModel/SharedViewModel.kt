@@ -689,6 +689,9 @@ class SharedViewModel(
                             // still holds the outgoing one until its row loads; that length is not its own.
                             if (nowPlaying.mediaItem.mediaId != mediaPlayerHandler.nowPlayingState.value.mediaItem.mediaId) return@collectLatest
                             val song = nowPlaying.songEntity
+                            // On a skip the new item can come with the old song's row for a moment, and asking
+                            // for that song's lyrics would cancel the new song's (from Nhac Nheo 9f6e4a6).
+                            if (song != null && song.videoId != nowPlaying.mediaItem.mediaId.removePrefix(MERGING_DATA_TYPE.VIDEO)) return@collectLatest
                             if (timeline.total > 0 && song != null) {
                                 // The row's own length first: it holds through the track, while the
                                 // timeline reports a placeholder, then the player's exact length.
@@ -2175,9 +2178,22 @@ class SharedViewModel(
                     if (!setting.enabled) continue
                     if (started.elapsedNow() > LYRICS_FETCH_LIMIT) break
                     val found = askForLyrics(setting.source, song, artist, duration) ?: continue
-                    if (best != null && found.syncRank <= best.syncRank) continue
+                    if (best != null &&
+                        !isBetterLyricsCandidate(
+                            title = song.title,
+                            candidateLines = found.lyrics.lines,
+                            candidateSyncRank = found.syncRank,
+                            currentLines = best.lyrics.lines,
+                            currentSyncRank = best.syncRank,
+                        )
+                    ) {
+                        continue
+                    }
                     best = found
-                    if (!preferWordSynced || found.isWordSynced) break
+                    val langOk = lyricsLanguageScore(song.title, found.lyrics.lines) >= if (found.lyrics.lines.isNullOrEmpty()) 0 else 1
+                    val viSatisfied = !found.lyrics.lines.isNullOrEmpty() && lyricsLanguageScore(song.title, found.lyrics.lines) >= 2
+                    if (viSatisfied && (!preferWordSynced || found.isWordSynced)) break
+                    if (langOk && !titleNeedsVi(song.title) && (!preferWordSynced || found.isWordSynced)) break
                     updateLyrics(videoId, duration, found.lyrics, false, found.provider, contribute = false)
                 }
                 if (best == null) {

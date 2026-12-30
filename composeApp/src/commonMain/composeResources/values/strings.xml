@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="top_result">Top result</string>
     <string name="ag_update_installing">Preparing the update in Windows…</string>
     <string name="ag_update_staged">Windows accepted the update. It will take effect the next time you open AG Player.</string>
     <string name="ag_update_install_fallback">Windows could not prepare the update automatically. Open App Installer to continue.</string>
