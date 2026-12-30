@@ -40,7 +40,7 @@ class DesktopTempEnvironmentTest {
                 probeWritableDir = { true },
             )
 
-        assertNormalizedPathEquals("""C:\Users\alice\.simpmusic\native""", plan.nucleusNativeCacheDir)
+        assertNormalizedPathEquals("""C:\Users\alice\.ag-player\native""", plan.nucleusNativeCacheDir)
         assertNull(plan.jnaTmpDir)
         assertNull(plan.unixDomainTmpDir)
         assertNull(plan.bundledNativesDir)
@@ -96,11 +96,11 @@ class DesktopTempEnvironmentTest {
                 probeWritableDir = { true },
             )
 
-        assertNormalizedPathEquals("""C:\Users\alice\.simpmusic\native""", plan.nucleusNativeCacheDir)
-        assertNormalizedPathEquals("""C:\Users\alice\.simpmusic\tmp""", plan.jnaTmpDir)
-        assertNormalizedPathEquals("""C:\Users\alice\.simpmusic\tmp""", plan.unixDomainTmpDir)
-        assertNormalizedPathEquals("""C:\Users\alice\.simpmusic\native""", plan.bundledNativesDir)
-        assertNormalizedPathEquals("""C:\Users\alice\.simpmusic\tmp\image_cache""", plan.coilImageCacheDir)
+        assertNormalizedPathEquals("""C:\Users\alice\.ag-player\native""", plan.nucleusNativeCacheDir)
+        assertNormalizedPathEquals("""C:\Users\alice\.ag-player\tmp""", plan.jnaTmpDir)
+        assertNormalizedPathEquals("""C:\Users\alice\.ag-player\tmp""", plan.unixDomainTmpDir)
+        assertNormalizedPathEquals("""C:\Users\alice\.ag-player\native""", plan.bundledNativesDir)
+        assertNormalizedPathEquals("""C:\Users\alice\.ag-player\tmp\image_cache""", plan.coilImageCacheDir)
     }
 
     @Test
@@ -120,7 +120,7 @@ class DesktopTempEnvironmentTest {
                 probeWritableDir = { true },
             )
 
-        assertNormalizedPathEquals("""C:\Users\alice\.simpmusic\native""", plan.nucleusNativeCacheDir)
+        assertNormalizedPathEquals("""C:\Users\alice\.ag-player\native""", plan.nucleusNativeCacheDir)
         assertNull(plan.jnaTmpDir)
         assertNull(plan.unixDomainTmpDir)
         assertNull(plan.bundledNativesDir)
@@ -146,11 +146,11 @@ class DesktopTempEnvironmentTest {
                 probeWritableDir = { true },
             )
 
-        assertNormalizedPathEquals("""C:\Users\alice\.simpmusic\native""", plan.nucleusNativeCacheDir)
-        assertNormalizedPathEquals("""C:\Users\alice\.simpmusic\tmp""", plan.jnaTmpDir)
-        assertNormalizedPathEquals("""C:\Users\alice\.simpmusic\tmp""", plan.unixDomainTmpDir)
-        assertNormalizedPathEquals("""C:\Users\alice\.simpmusic\native""", plan.bundledNativesDir)
-        assertNormalizedPathEquals("""C:\Users\alice\.simpmusic\tmp\image_cache""", plan.coilImageCacheDir)
+        assertNormalizedPathEquals("""C:\Users\alice\.ag-player\native""", plan.nucleusNativeCacheDir)
+        assertNormalizedPathEquals("""C:\Users\alice\.ag-player\tmp""", plan.jnaTmpDir)
+        assertNormalizedPathEquals("""C:\Users\alice\.ag-player\tmp""", plan.unixDomainTmpDir)
+        assertNormalizedPathEquals("""C:\Users\alice\.ag-player\native""", plan.bundledNativesDir)
+        assertNormalizedPathEquals("""C:\Users\alice\.ag-player\tmp\image_cache""", plan.coilImageCacheDir)
     }
 
     @Test
@@ -173,14 +173,14 @@ class DesktopTempEnvironmentTest {
 
         assertNull(plan.jnaTmpDir)
         assertNull(plan.bundledNativesDir)
-        assertNormalizedPathEquals("""C:\Users\very_long_username_here\.simpmusic\tmp""", plan.unixDomainTmpDir)
+        assertNormalizedPathEquals("""C:\Users\very_long_username_here\.ag-player\tmp""", plan.unixDomainTmpDir)
     }
 
     @Test
     fun `over-long userHome never falls back to PUBLIC and skips unixDomain override`() {
         val longUserHome =
             """C:\Users\a_very_long_windows_username_that_exceeds_eighty_eight_utf8_bytes_easily_win11"""
-        assertTrue(DesktopTempEnvironment.exceedsUnixSocketBudget("""$longUserHome\.simpmusic\tmp"""))
+        assertTrue(DesktopTempEnvironment.exceedsUnixSocketBudget("""$longUserHome\.ag-player\tmp"""))
 
         val poisonedTemp = """D:\WpSystem\S-1-5-21-1\AppData\Local\Packages\Simpmusic_ejp2bhxmz1qq6\LocalCache\Local\Temp"""
         val plan =
@@ -195,8 +195,8 @@ class DesktopTempEnvironmentTest {
                 probeWritableDir = { true },
             )
 
-        assertNormalizedPathEquals("""$longUserHome\.simpmusic\tmp""", plan.jnaTmpDir)
-        assertNormalizedPathEquals("""$longUserHome\.simpmusic\native""", plan.bundledNativesDir)
+        assertNormalizedPathEquals("""$longUserHome\.ag-player\tmp""", plan.jnaTmpDir)
+        assertNormalizedPathEquals("""$longUserHome\.ag-player\native""", plan.bundledNativesDir)
         assertNull(plan.unixDomainTmpDir)
     }
 
@@ -260,9 +260,9 @@ class DesktopTempEnvironmentTest {
                 },
             )
 
-        assertNormalizedPathEquals("""C:\Users\alice\.simpmusic\tmp""", plan.jnaTmpDir)
-        assertNormalizedPathEquals("""C:\Users\alice\.simpmusic\tmp""", plan.unixDomainTmpDir)
-        assertNormalizedPathEquals("""C:\Users\alice\.simpmusic\native""", plan.bundledNativesDir)
+        assertNormalizedPathEquals("""C:\Users\alice\.ag-player\tmp""", plan.jnaTmpDir)
+        assertNormalizedPathEquals("""C:\Users\alice\.ag-player\tmp""", plan.unixDomainTmpDir)
+        assertNormalizedPathEquals("""C:\Users\alice\.ag-player\native""", plan.bundledNativesDir)
     }
 
     @Test
@@ -294,9 +294,9 @@ class DesktopTempEnvironmentTest {
                 probeWritableDir = { true },
             )
 
-        assertNormalizedPathEquals("""C:\Users\GodPunish\.simpmusic\tmp""", plan.jnaTmpDir)
-        assertNormalizedPathEquals("""C:\Users\GodPunish\.simpmusic\tmp""", plan.unixDomainTmpDir)
-        assertNormalizedPathEquals("""C:\Users\GodPunish\.simpmusic\native""", plan.bundledNativesDir)
+        assertNormalizedPathEquals("""C:\Users\GodPunish\.ag-player\tmp""", plan.jnaTmpDir)
+        assertNormalizedPathEquals("""C:\Users\GodPunish\.ag-player\tmp""", plan.unixDomainTmpDir)
+        assertNormalizedPathEquals("""C:\Users\GodPunish\.ag-player\native""", plan.bundledNativesDir)
     }
 
     @Test

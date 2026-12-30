@@ -612,7 +612,7 @@ mod tests {
                 for (way, end) in [(-1., 10. * CARD), (1., 0.)] {
                     for _ in 0..12 {
                         let event = ScrollEvent {
-                            delta: ScrollDelta::Lines(point(way * direction, 0.)),
+                            delta: ScrollDelta::Lines(point(3. * way * direction, 0.)),
                             ..Default::default()
                         };
                         assert!(state.scroll(&event, now, direction));

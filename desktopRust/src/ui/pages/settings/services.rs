@@ -365,12 +365,14 @@ pub fn about(rows: &Rows, checking: bool) -> SettingGroup {
                 t!(version_format, env!("SIMPMUSIC_VERSION")),
             )
             .on_click(|_, _, cx| nav::open(Route::Credits, cx)),
-        )
-        .row(rows.switch(
+        );
+    if !cfg!(windows) {
+        group = group.row(rows.switch(
             keys::AUTO_CHECK_FOR_UPDATES,
             t!(auto_check_for_update),
             t!(auto_check_for_update_description),
         ));
+    }
     // Only a build that can report has the switch.
     if settings.usage_statistics_available {
         group = group.row(rows.switch(
@@ -379,9 +381,8 @@ pub fn about(rows: &Rows, checking: bool) -> SettingGroup {
             t!(usage_statistics_description),
         ));
     }
-    group
-        .row(channel(rows))
-        .row(
+    if !cfg!(windows) {
+        group = group.row(channel(rows)).row(
             SettingItem::new(
                 "check-update",
                 t!(check_for_update),
@@ -392,8 +393,9 @@ pub fn about(rows: &Rows, checking: bool) -> SettingGroup {
                 },
             )
             .on_click(rows.page(|page, _, cx| check_for_update(page, cx))),
-        )
-        .row(link("author", t!(author), t!(maxrave_dev), AUTHOR))
+        );
+    }
+    group.row(link("author", t!(author), t!(maxrave_dev), AUTHOR))
         .row(link("follow-x", t!(follow_me_on_x), words::X_HANDLE, X))
         .row(link(
             "developer-blog",

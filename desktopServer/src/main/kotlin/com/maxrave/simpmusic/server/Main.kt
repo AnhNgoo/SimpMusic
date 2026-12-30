@@ -41,6 +41,7 @@ import com.maxrave.domain.repository.PodcastRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.repository.TasteRepository
 import com.maxrave.logger.Logger
+import com.maxrave.simpmusic.DesktopTempEnvironment
 import com.maxrave.simpmusic.server.bridge.Accounts
 import com.maxrave.simpmusic.server.bridge.AiDoor
 import com.maxrave.simpmusic.server.bridge.AiProgram
@@ -152,17 +153,15 @@ private fun awaitRelease(lock: Path) {
 }
 
 fun main() {
+    DesktopTempEnvironment.configure()
     installCrashHandler()
     System.setProperty("java.awt.headless", "true")
-    if (System.getProperty("os.name").startsWith("Windows")) {
-        // Java's selectors talk to themselves through a socket in the folder for temporary files. For an installed .msix
-        // that folder is one Windows keeps apart, and on some computers no such socket opens there (JDK-8312215).
-        System.setProperty("jdk.net.unixdomain.tmpdir", getHomeFolderPath(listOf(".simpmusic")))
+    if (System.getProperty("os.name").startsWith("Windows") && System.getProperty("jdk.net.unixdomain.tmpdir").isNullOrBlank()) {
+        System.setProperty("jdk.net.unixdomain.tmpdir", getHomeFolderPath(listOf(".ag-player")))
     }
     // Lines are read while a request waits, never on a UI thread (PlatformRomanizer.jvm.kt).
     System.setProperty("simpmusic.japanese-dictionary-may-leave", "true")
-    // Share the Compose Desktop lock because both processes open ~/.simpmusic.
-    SingleInstanceManager.configuration = SingleInstanceManager.Configuration(lockIdentifier = "com.maxrave.simpmusic.MainKt")
+    SingleInstanceManager.configuration = SingleInstanceManager.Configuration(lockIdentifier = "io.github.anhngoo.agplayer")
     val link = System.getenv("SIMPMUSIC_LINK")
     if (link == null) awaitRelease(SingleInstanceManager.configuration.lockFilePath)
     // Kept until the app listens: the Compose app may be started while this one still starts.
@@ -179,7 +178,7 @@ fun main() {
         exitProcess(3)
     }
 
-    Logger.enableFileLogging(getHomeFolderPath(listOf(".simpmusic", "logs")))
+    Logger.enableFileLogging(getHomeFolderPath(listOf(".ag-player", "logs")))
     val services = Properties().apply {
         Main::class.java.getResourceAsStream("/server-services.properties")?.use { load(it) }
     }
@@ -187,7 +186,7 @@ fun main() {
     configLastfm(services.getProperty("LASTFM_API_KEY", ""), services.getProperty("LASTFM_SECRET", ""))
     val identity =
         AppIdentity(
-            applicationId = "com.maxrave.simpmusic",
+            applicationId = "io.github.anhngoo.agplayer",
             versionName = Class.forName(MAIN_CLASS).getPackage().implementationVersion ?: "dev",
             platform = "${System.getProperty("os.name")} ${System.getProperty("os.version")}",
             isDevBuild = System.getProperty("simpmusic.dev") == "true",
@@ -217,7 +216,7 @@ fun main() {
         Duties(
             dataStore, identity, koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(),
         )
-    val folder = getHomeFolderPath(listOf(".simpmusic"))
+    val folder = getHomeFolderPath(listOf(".ag-player"))
     val aiProgram = AiProgram(System.getenv("SIMPMUSIC_MCP"), dataFolder = folder.takeIf { identity.isDevBuild })
     val aiDoor = AiDoor(koin.get(), Path.of(folder), aiProgram, addresses = { reachableAddresses().map { it.ip } })
     val token = ByteArray(32).also(SecureRandom()::nextBytes).toHexString()

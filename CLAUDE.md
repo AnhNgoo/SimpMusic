@@ -1,5 +1,9 @@
 # CLAUDE.md - SimpMusic Project Guide for AI Agents
 
+## Personal AG Player release pipeline
+
+The Windows release uses `desktopRust` for the GPUI launcher and `desktopServer:proguardServer` for the Kotlin backend. `desktopShared` supplies Windows native-cache initialization to both desktop JVM entry points. The Windows host builds the two Rust executables with MSVC, stages the companion Java runtime and pinned libmpv, and signs `AgPlayer` with `scripts/windows/Pack-AGPlayer.ps1`. See [the Windows packaging guide](scripts/windows/PERSONAL-WINDOWS.md). On Android, `androidApp` uses its own application ID and LAN manifest trust configuration. The personal updater and its WSL serving setup are described in [the release store guide](server/personal-updates/README.md).
+
 ## 🌐 Language Rule
 
 **Response language**: Always respond in **English**.

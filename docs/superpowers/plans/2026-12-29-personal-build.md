@@ -42,7 +42,17 @@ Wrong signer/older release; interrupted transfer; process killed during publish;
 - [ ] Regression suite, Windows C/D native load, Android real phone, DHU and real parked car. Supply logs and release notes.
 - [ ] Publish only signed artifacts whose exact SHA passed tests. No stable branch before gates pass.
 
-## Current environmental blocker (2026-12-29)
+## Original checkpoint (2026-12-29)
 Remote Linux shell has JDK 21 but no Android SDK or Windows machine; direct Git clone failed TLS certificate verification. Do not disable certificate verification. Patches staged through GitHub connector; not compiled or runtime tested. Real WSL deployment and signing require the owner's development host.
 
 Integration commit 5955b9f7e8d39bb8b8d6b7d3bff6b866eebe2df3 contains P0 patches. Release store commit ac9ce938ea7db46ad06e82336b48b61e07afb24a contains locally tested server components. CI workflow added in 7ff94234858b449e9f388746f86bea1f8522f72b; no runner result available at time of writing.
+
+## Windows-host candidate checkpoint
+
+- Isolated workspace: `E:\Github_Repo\AG-Player`, branch `personal/release-candidate`. The app starts from fork `personal/integration` `3bfab1dbe979cc60318197c9e51917be64bec40f`, with upstream `dev` at `98e410ac438646f87223c3a3d69f5a12c5a0fc27`. Core starts at `f8187363213ddb0a5382546fbfcb84a2f656feb0`. The upstream `main` for core is an ancestor of this pin.
+- App `personal/android-updater` at `56a494d` is already an ancestor of integration. The App Installer server and install command were taken from `personal/windows-updater` `7cf191c`, then adapted to the Rust/GPUI launcher with a Kotlin companion on Windows x64. The old Compose/Conveyor packaging overlay is superseded by [the Windows native instructions](../../../scripts/windows/PERSONAL-WINDOWS.md).
+- Windows identity: `AgPlayer`, `CN=AG Player`, `.ag-player` for private JVM and Rust data, `agplayer://` for packaged links. Android: `io.github.anhngoo.agplayer`, signer fingerprint pinned at build time. The release edition is FOSS. Keep signing keys outside this checkout.
+- LAN server tests cover signed manifests, retention, atomic publication, changed bytes, range transfers and version/publisher transitions. Device and service startup verification needs a stable LAN HTTPS origin and the owner’s firewall/certificate setup. The release APK can be built with LAN update configuration empty for direct installation.
+- Keep the P0 MediaSession path and phone intent translation. Record callback, Android Auto after selecting the app, and cold app routing by name in Gemini as three separate tests. ADB intent injection covers only the first path. A car test remains pending until a real head unit is available.
+- Candidate PRs #2283, #3030, #3059, #3076, #3164, #3050, #3081, #2927 and #2922 are open and held out of the first candidate. Resume review against the current shared and Rust Desktop pipelines before integrating any of them.
+- Build and QA evidence is in `build/ag-player-logs` and `release/RELEASE_REPORT.md`. Windows AppX installation requires the independently verified public certificate in the machine Trusted People store. Keep both promotion and LAN publication on hold until the relevant gates pass.

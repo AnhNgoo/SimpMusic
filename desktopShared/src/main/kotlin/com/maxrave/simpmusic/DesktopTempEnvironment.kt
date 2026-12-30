@@ -14,7 +14,7 @@ import java.util.Locale
  * before any third-party `<clinit>` or `SingleInstanceManager` runs:
  *
  * - Relocates Nucleus's native cache (`NativeLibraryLoader.cacheDirectory`) to
- *   `~/.simpmusic/native` so tray, theme, and Windows notification DLLs never unpack
+ *   `~/.ag-player/native` so tray, theme, and Windows notification DLLs never unpack
  *   into `%LOCALAPPDATA%` / `D:\WpSystem`.
  * - When the effective temp directory resolves onto a restricted AppX volume (`WpSystem` /
  *   `WindowsApps` — including via MSIX VFS virtualization when the package's `LocalCache`
@@ -88,7 +88,7 @@ object DesktopTempEnvironment {
         val nucleusNativeDir =
             resolveUnprobedPrivateDir(
                 baseDir = userHome,
-                ".simpmusic",
+                ".ag-player",
                 "native",
                 resolveRealPath = resolveRealPath,
             )
@@ -138,7 +138,7 @@ object DesktopTempEnvironment {
             if (javaTmpBad || jnaTmpBad || unixTmpBad) {
                 resolveCandidateDir(
                     baseDir = userHome,
-                    ".simpmusic",
+                    ".ag-player",
                     "tmp",
                     requireUnixSocketBudget = !javaTmpBad && !jnaTmpBad,
                     resolveRealPath = resolveRealPath,
@@ -152,7 +152,7 @@ object DesktopTempEnvironment {
             if (javaTmpBad) {
                 resolveCandidateDir(
                     baseDir = userHome,
-                    ".simpmusic",
+                    ".ag-player",
                     "native",
                     resolveRealPath = resolveRealPath,
                     probeWritableDir = probeWritableDir,

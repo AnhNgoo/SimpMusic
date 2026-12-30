@@ -90,5 +90,17 @@ class ReleaseStoreTest(unittest.TestCase):
             self.publish(2)
         self.assertEqual(verify_manifest((self.root/"latest.json").read_bytes(),self.pub)["version"],1)
 
+    def test_retention_keeps_five_latest_releases_after_success(self):
+        for version in (1, 3, 4, 5, 9):
+            self.publish(version)
+        releases = self.root / "releases"
+        (releases / "99").mkdir()
+        self.publish(11)
+
+        self.assertEqual({p.name for p in releases.iterdir()}, {"3", "4", "5", "9", "11", "99"})
+        with self.assertRaises(FileNotFoundError):
+            resolve_asset(self.root, "/releases/1/android.apk")
+        self.assertEqual(verify_manifest((self.root / "latest.json").read_bytes(), self.pub)["version"], 11)
+
 if __name__ == "__main__":
     unittest.main()

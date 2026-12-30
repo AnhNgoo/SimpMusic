@@ -115,6 +115,17 @@ class MainActivity : AppCompatActivity() {
         viewModel.runSmartDownloadsIfDue()
         viewModel.runPlaylistUpdatesIfDue()
         syncLibraryIfDue()
+        if (viewModel.shouldCheckForUpdate()) {
+            PersonalUpdate.schedule(this)
+            PersonalUpdate.checkOnForeground(this)
+        } else {
+            PersonalUpdate.cancelSchedule(this)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        PersonalUpdate.resumeConfirmation(this)
     }
 
     // ponytail: a fixed 5-minute gap between app-open rounds, since a computer that is off costs a
@@ -135,6 +146,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.dataString == "agplayer://check-for-updates") {
+            PersonalUpdate.checkOnForeground(this, requested = true)
+            return
+        }
         Logger.d("MainActivity", "onNewIntent: $intent")
         if (dispatchVoiceSearch(this, intent)) return
         viewModel.setIntent(
@@ -159,7 +174,9 @@ class MainActivity : AppCompatActivity() {
         // fetched lyrics, canvas and the AI translation once per leftover instance.
         if (!isFirstActivity) viewModel.countAppOpen()
         VersionManager.initialize()
-        checkForUpdate()
+        if (intent?.dataString == "agplayer://check-for-updates") {
+            PersonalUpdate.checkOnForeground(this, requested = true)
+        }
         if (viewModel.recreateActivity.value || viewModel.isServiceRunning) {
             viewModel.activityRecreateDone()
         } else {
@@ -302,7 +319,14 @@ class MainActivity : AppCompatActivity() {
         }
         viewModel.getLocation()
 
-        if (!BuildConfig.DEBUG) viewModel.checkOfficialBuild(packageName, signingCertSha256())
+        if (!BuildConfig.DEBUG) {
+            val signers = signingCertSha256()
+            if (packageName == "io.github.anhngoo.agplayer") {
+                viewModel.verifyPersonalBuild(signers, BuildConfig.AG_PERSONAL_SIGNER)
+            } else {
+                viewModel.checkOfficialBuild(packageName, signers)
+            }
+        }
         setContent {
             App(viewModel)
         }
@@ -356,12 +380,6 @@ class MainActivity : AppCompatActivity() {
         viewModel.isServiceRunning = true
         shouldUnbind = true
         Logger.d("Service", "Service started")
-    }
-
-    private fun checkForUpdate() {
-        if (viewModel.shouldCheckForUpdate()) {
-            viewModel.checkForUpdate()
-        }
     }
 
     private fun putString(

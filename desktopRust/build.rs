@@ -23,7 +23,7 @@ use std::{collections::BTreeMap, env, fmt::Write, fs, path::PathBuf};
 #[cfg(windows)]
 fn embed_icon() {
     let icon = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap())
-        .join(r"..\composeApp\icon\circle_app_icon.ico");
+        .join(r"..\composeApp\icon\ag_player.ico");
     println!("cargo:rerun-if-changed={}", icon.display());
     let script = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("icon.rc");
     // Quoted the way Rust does, with the backslashes doubled, as the resource compiler reads it.

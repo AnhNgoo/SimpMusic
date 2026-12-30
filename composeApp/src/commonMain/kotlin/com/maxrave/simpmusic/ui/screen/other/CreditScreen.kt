@@ -103,7 +103,7 @@ fun CreditScreen(
 
         // App icon
         Image(
-            painter = painterResource(Res.drawable.app_icon),
+            painter = painterResource(Res.drawable.ag_player_icon),
             contentDescription = "App Icon",
             modifier =
                 Modifier
@@ -129,7 +129,7 @@ fun CreditScreen(
 
         // Developer - clickable, opens dev blog
         Text(
-            text = stringResource(Res.string.maxrave_dev),
+            text = "Based on SimpMusic by maxrave-dev",
             style = typo().bodyMedium,
             textDecoration = TextDecoration.Underline,
             modifier =

@@ -255,7 +255,7 @@ internal class SettingsJobs(
         }
     }
 
-    private fun settingsFile() = File(getHomeFolderPath(listOf(".simpmusic")), SETTINGS_ENTRY)
+    private fun settingsFile() = File(getHomeFolderPath(listOf(".ag-player")), SETTINGS_ENTRY)
 
     private fun databaseFile() = File(checkNotNull(common.getDatabasePath()) { "No database path" })
 

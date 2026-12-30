@@ -81,7 +81,7 @@ impl Render for Credits {
             )
             .child(UnderlinedName {
                 id: "credits-author".into(),
-                name: t!(maxrave_dev).into(),
+                name: "Based on SimpMusic by maxrave-dev".into(),
                 click: Box::new(|_, _, cx| open_link(AUTHOR, cx)),
             })
             .child(gap(20.))

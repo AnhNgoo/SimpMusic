@@ -58,15 +58,11 @@ pub fn integrate() {
         return;
     };
     let installed = is_installed(&exe);
-    for (scheme, name) in [
-        ("simpmusic", "URL:SimpMusic Protocol"),
-        ("wordbyword", "URL:SimpMusic Last.fm Callback"),
-    ] {
-        if installed {
-            forget(scheme);
-        } else if let Err(error) = register(scheme, name, &exe) {
-            eprintln!("Couldn't register {scheme}:// links: {error}");
-        }
+    let scheme = "agplayer";
+    if installed {
+        forget(scheme);
+    } else if let Err(error) = register(scheme, "URL:AG Player Protocol", &exe) {
+        eprintln!("Couldn't register {scheme}:// links: {error}");
     }
 }
 

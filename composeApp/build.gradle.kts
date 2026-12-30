@@ -965,6 +965,7 @@ val sqliteIntelMacNative by tasks.registering {
 kotlin {
     sourceSets {
         jvmMain {
+            kotlin.srcDir(rootProject.file("desktopShared/src/main/kotlin"))
             resources.srcDir(sqliteIntelMacNative)
         }
     }

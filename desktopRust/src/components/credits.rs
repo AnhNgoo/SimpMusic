@@ -37,7 +37,7 @@ impl RenderOnce for AppPortrait {
         static IMAGE: OnceLock<Arc<RenderImage>> = OnceLock::new();
         let image = IMAGE.get_or_init(|| {
             let icon = image::load_from_memory(include_bytes!(
-                "../../../composeApp/src/commonMain/composeResources/drawable/app_icon.png"
+                "../../../composeApp/src/commonMain/composeResources/drawable/ag_player_icon.png"
             ))
             .expect("bundled app icon");
             render_image(icon.thumbnail(512, 512).into_rgba8())

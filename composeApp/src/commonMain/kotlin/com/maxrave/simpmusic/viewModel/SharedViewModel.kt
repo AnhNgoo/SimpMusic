@@ -1845,6 +1845,10 @@ class SharedViewModel(
         }
     }
 
+    fun verifyPersonalBuild(signingCerts: List<String>, pinnedSigner: String) {
+        _isOfficialBuild.value = pinnedSigner.isNotEmpty() && signingCerts == listOf(pinnedSigner)
+    }
+
     fun stopPlayer() {
         _nowPlayingScreenData.value = NowPlayingScreenData.initial()
         _nowPlayingState.value = null

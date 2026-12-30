@@ -80,7 +80,7 @@ impl Global for Desktop {}
 /// The logo at this many pixels a side.
 pub fn app_icon(side: u32) -> RgbaImage {
     let logo = image::load_from_memory(include_bytes!(
-        "../../../composeApp/src/commonMain/composeResources/drawable/circle_app_icon.png"
+        "../../../composeApp/src/commonMain/composeResources/drawable/ag_player_icon.png"
     ))
     .expect("the embedded logo");
     imageops::resize(&logo, side, side, imageops::FilterType::Lanczos3)

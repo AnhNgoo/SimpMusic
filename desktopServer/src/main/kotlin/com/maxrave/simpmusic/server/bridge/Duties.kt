@@ -201,6 +201,7 @@ internal class Duties(
 
 /** Asks the channel picked in Settings for its latest release; null when it has none to tell of. */
 internal suspend fun latestRelease(dataStore: DataStoreManager, updates: UpdateRepository): ReleaseDto? {
+    if (System.getProperty("os.name").startsWith("Windows")) return null // Windows App Installer owns this channel.
     dataStore.putString("CheckForUpdateAt", System.currentTimeMillis().toString())
     val answer =
         when (dataStore.updateChannel.first()) {

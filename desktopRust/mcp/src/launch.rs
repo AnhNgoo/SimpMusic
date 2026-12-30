@@ -49,7 +49,7 @@ pub fn open() -> bool {
         let answer = ShellExecuteW(
             None,
             w!("open"),
-            w!("simpmusic://open-app"),
+            w!("agplayer://open-app"),
             None,
             None,
             SW_SHOWNOACTIVATE,

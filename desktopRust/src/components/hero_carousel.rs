@@ -688,7 +688,7 @@ mod tests {
         let mut now = Instant::now();
         state.resize(900., 20);
         let ends = [0., state.strategy.limit()];
-        for (notch, end) in [(-1., ends[1]), (1., ends[0])] {
+        for (notch, end) in [(-3., ends[1]), (3., ends[0])] {
             for _ in 0..20 {
                 let event = ScrollEvent {
                     delta: ScrollDelta::Lines(point(notch, 0.)),
@@ -773,9 +773,9 @@ mod tests {
         let notch = |x, y| ScrollDelta::Lines(point(x, y));
         use TouchPhase::{Ended, Moved, Started};
         for (delta, shift, taken) in [
-            (notch(0., -1.), false, false),
-            (notch(0., -1.), true, true),
-            (notch(-1., 0.), false, true),
+            (notch(0., -3.), false, false),
+            (notch(0., -3.), true, true),
+            (notch(-3., 0.), false, true),
         ] {
             assert_eq!(send(&mut state, delta, Moved, shift).0, taken);
             let (_, now) = send(&mut state, moved(0., 0.), Moved, false);

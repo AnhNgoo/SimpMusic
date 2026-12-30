@@ -71,7 +71,7 @@ impl<'a> Uri<'a> {
     /// The page of the app it names, and what follows that: simpmusic://channel/UC1 and
     /// https://simpmusic.org/app/channel/UC1 are the same link. None for a link to somewhere else.
     fn page(&self) -> Option<(&'a str, &[&'a str])> {
-        if self.scheme == "simpmusic" {
+        if matches!(self.scheme, "agplayer" | "simpmusic") {
             return Some((self.host, &self.segments));
         }
         (self.host == "simpmusic.org").then(|| {
@@ -123,7 +123,7 @@ pub(super) fn available(link: &str, local_tracking: bool, signed_in: bool) -> bo
         return true;
     }
     Uri::parse(link)
-        .filter(|link| link.scheme == "simpmusic")
+        .filter(|link| matches!(link.scheme, "agplayer" | "simpmusic"))
         .is_some_and(|link| is_there(&link, link.host, local_tracking, signed_in))
 }
 
@@ -236,7 +236,7 @@ pub(crate) fn external(link: &str, tracking: bool, signed_in: bool, cx: &mut App
 /// simpmusic://open-app?url=… brings the site's own link with it. Without one it only brings the window up.
 fn unwrapped(link: &str) -> Option<String> {
     match Uri::parse(link) {
-        Some(uri) if uri.scheme == "simpmusic" && uri.host == "open-app" => uri.value("url"),
+        Some(uri) if matches!(uri.scheme, "agplayer" | "simpmusic") && uri.host == "open-app" => uri.value("url"),
         _ => Some(link.into()),
     }
 }
@@ -255,9 +255,9 @@ fn callback(link: &str) -> Option<&'static str> {
             .is_some_and(|(_, value)| !value.is_empty())
     };
     match target {
-        "wordbyword://lastfm-auth" if value("token") => Some("lastfm"),
-        "simpmusic://discord-auth" if value("code") && value("state") => Some("discord"),
-        "simpmusic://librefm-auth" if value("token") => Some("librefm"),
+        "agplayer://lastfm-auth" | "wordbyword://lastfm-auth" if value("token") => Some("lastfm"),
+        "agplayer://discord-auth" | "simpmusic://discord-auth" if value("code") && value("state") => Some("discord"),
+        "agplayer://librefm-auth" | "simpmusic://librefm-auth" if value("token") => Some("librefm"),
         _ => None,
     }
 }

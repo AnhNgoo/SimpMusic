@@ -1,3 +1,4 @@
 <resources>
-    <string name="app_name">SimpMusic Dev</string>
+    <string name="app_name">AG Player Dev</string>
+    <string name="shortcut_target_package" translatable="false">io.github.anhngoo.agplayer.dev</string>
 </resources>

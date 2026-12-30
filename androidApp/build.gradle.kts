@@ -13,6 +13,20 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
+val updateOrigin = providers.gradleProperty("agPlayerUpdateOrigin").orElse("").get()
+val updatePublicKey = providers.gradleProperty("agPlayerUpdatePublicKey").orElse("").get()
+val updateCa = providers.gradleProperty("agPlayerUpdateCa").orElse("").get()
+val personalSigningPin = providers.gradleProperty("agPlayerSigningCertSha256").orElse("").get().lowercase()
+require(updateOrigin.isEmpty() == updatePublicKey.isEmpty()) { "Provide both LAN update settings together." }
+require(updateOrigin.isEmpty() || Regex("https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?").matches(updateOrigin)) {
+    "AG Player updates require a fixed HTTPS origin without a path."
+}
+require(Regex("[A-Za-z0-9+/]*={0,2}").matches(updatePublicKey)) { "Expected a base64 DER RSA public key." }
+require(Regex("[A-Za-z0-9+/]*={0,2}").matches(updateCa)) { "Expected a base64 DER CA certificate." }
+require(personalSigningPin.isEmpty() || Regex("[a-f0-9]{64}").matches(personalSigningPin)) {
+    "Expected the AG Player Android signing certificate SHA-256 fingerprint."
+}
+
 android {
     val abis = arrayOf("armeabi-v7a", "arm64-v8a", "x86_64")
 
@@ -22,7 +36,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.maxrave.simpmusic"
+        applicationId = "io.github.anhngoo.agplayer"
+        buildConfigField("String", "AG_UPDATE_ORIGIN", "\"$updateOrigin\"")
+        buildConfigField("String", "AG_UPDATE_PUBLIC_KEY", "\"$updatePublicKey\"")
+        buildConfigField("String", "AG_UPDATE_CA", "\"$updateCa\"")
+        buildConfigField("String", "AG_PERSONAL_SIGNER", "\"$personalSigningPin\"")
         minSdk = 26
         targetSdk = 36
         versionCode =

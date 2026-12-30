@@ -60,3 +60,4 @@ sentry.properties
 /.openidea/
 # What Xcode keeps for one user
 xcuserdata/
+/release/

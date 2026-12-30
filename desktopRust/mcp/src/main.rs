@@ -29,7 +29,7 @@ use std::{env, ffi::OsString, path::PathBuf, process::ExitCode, sync::Arc};
 use upstream::{Timing, Upstream};
 
 struct Options {
-    /// Another folder than `~/.simpmusic`, which only a dev run has. Nothing is opened for it.
+    /// Another folder than `~/.ag-player`, which only a dev run has. Nothing is opened for it.
     data: Option<PathBuf>,
     listen: bool,
     version: bool,
@@ -86,7 +86,7 @@ async fn run(options: Options) -> ExitCode {
     let data = options
         .data
         .or(trial.data)
-        .or_else(|| Some(env::home_dir()?.join(".simpmusic")));
+        .or_else(|| Some(env::home_dir()?.join(".ag-player")));
     if options.listen {
         return door::run(data, trial.timing, trial.loopback).await;
     }

@@ -25,6 +25,9 @@ plugins {
 
 kotlin {
     jvmToolchain(21)
+    sourceSets.main {
+        kotlin.srcDir(rootProject.file("desktopShared/src/main/kotlin"))
+    }
 }
 
 application {
