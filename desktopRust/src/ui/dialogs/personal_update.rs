@@ -46,8 +46,29 @@ impl PersonalUpdate {
     }
 
     fn close(&mut self, cx: &mut Context<Self>) {
+        if self.state.busy() {
+            self.cancel(cx);
+        }
         self.open = false;
         self.task = None;
+        cx.notify();
+    }
+
+    fn cancel(&mut self, cx: &mut Context<Self>) {
+        let Some(client) = session::client(cx) else {
+            return;
+        };
+        self.task = Some(cx.spawn(async move |this, cx| {
+            let answer = api::services::cancel_personal_update(&client).await;
+            let _ = this.update(cx, |this, cx| {
+                if let Ok(state) = answer {
+                    this.state = state;
+                } else {
+                    this.state.phase = "cancelled".into();
+                }
+                cx.notify();
+            });
+        }));
         cx.notify();
     }
 
@@ -98,10 +119,18 @@ impl PersonalUpdate {
         match self.state.phase.as_str() {
             "checking" | "idle" => t!(ag_update_checking).into(),
             "current" => t!(ag_update_current, self.state.current_version),
-            "available" => t!(
-                ag_update_available,
-                self.state.available_version.as_deref().unwrap_or_default()
-            ),
+            "available" => {
+                let available = self.state.available_version.as_deref().unwrap_or_default();
+                if self.state.current_version.is_empty() {
+                    t!(ag_update_available, available)
+                } else {
+                    t!(
+                        ag_update_available_versions,
+                        self.state.current_version,
+                        available
+                    )
+                }
+            }
             "downloading" => t!(
                 ag_update_downloading,
                 percent(self.state.downloaded, self.state.total)
@@ -110,10 +139,12 @@ impl PersonalUpdate {
             "verifying" => t!(ag_update_verifying).into(),
             "ready" => t!(ag_update_ready).into(),
             "installer_opened" => t!(ag_update_installer_opened).into(),
+            "cancelled" => t!(ag_update_cancelled).into(),
             _ => match self.state.error.as_deref() {
                 Some("not_configured") => t!(ag_update_not_configured),
                 Some("invalid_feed") => t!(ag_update_invalid_feed),
                 Some("invalid_package") => t!(ag_update_invalid_package),
+                Some("timeout") => t!(ag_update_timeout),
                 _ => t!(ag_update_network_error),
             }
             .into(),
@@ -134,9 +165,11 @@ impl Render for PersonalUpdate {
             .open(self.open)
             .text(self.message())
             .on_dismiss(act(Self::close))
-            .on_closed(move |_, cx| gone(id, cx))
-            .action(action(t!(ok), cx, act(Self::close)));
-        if !self.state.busy() {
+            .on_closed(move |_, cx| gone(id, cx));
+        if self.state.busy() {
+            dialog = dialog.action(action(t!(cancel), cx, act(Self::cancel)));
+        } else {
+            dialog = dialog.action(action(t!(ok), cx, act(Self::close)));
             dialog = match self.state.phase.as_str() {
                 "available" => dialog.action(action(
                     t!(download),
@@ -191,6 +224,7 @@ mod tests {
         for phase in [
             "idle",
             "error",
+            "cancelled",
             "available",
             "ready",
             "installer_opened",

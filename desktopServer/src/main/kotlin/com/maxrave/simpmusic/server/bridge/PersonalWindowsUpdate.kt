@@ -19,10 +19,12 @@
 
 package com.maxrave.simpmusic.server.bridge
 
+import java.net.SocketTimeoutException
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
 import java.security.KeyFactory
 import java.security.KeyStore
 import java.security.MessageDigest
@@ -40,11 +42,12 @@ import javax.xml.parsers.DocumentBuilderFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
@@ -85,6 +88,15 @@ private fun windowsVersion(value: String): List<Int> {
 private fun compareWindowsVersions(left: String, right: String): Int {
     val current = windowsVersion(right)
     return windowsVersion(left).zip(current).firstOrNull { (a, b) -> a != b }?.let { (a, b) -> a.compareTo(b) } ?: 0
+}
+
+internal fun parseWindowsContentRangeStart(header: String?, expectedStart: Long, expectedTotal: Long): Boolean {
+    if (header == null || expectedStart <= 0L || expectedTotal <= expectedStart) return false
+    val match = Regex("^bytes (\\d+)-(\\d+)/(\\d+)$").matchEntire(header.trim()) ?: return false
+    val start = match.groupValues[1].toLongOrNull() ?: return false
+    val end = match.groupValues[2].toLongOrNull() ?: return false
+    val total = match.groupValues[3].toLongOrNull() ?: return false
+    return start == expectedStart && end == expectedTotal - 1L && total == expectedTotal
 }
 
 internal fun verifyWindowsUpdate(envelope: ByteArray, config: WindowsUpdateConfig): VerifiedWindowsRelease {
@@ -150,10 +162,23 @@ internal object PersonalWindowsUpdate {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var state = PersonalUpdateDto()
     private var working = false
+    private var activeJob: Job? = null
     private var offered: VerifiedWindowsRelease? = null
     private var checkedConfig: WindowsUpdateConfig? = null
 
     fun status() = state
+
+    @Synchronized
+    fun cancel(): PersonalUpdateDto {
+        val job = activeJob
+        if (job != null && job.isActive) {
+            job.cancel()
+            activeJob = null
+            working = false
+            state = state.copy(phase = "cancelled", error = null)
+        }
+        return state
+    }
 
     @Synchronized
     fun check(): PersonalUpdateDto {
@@ -162,7 +187,7 @@ internal object PersonalWindowsUpdate {
         offered = null
         checkedConfig = null
         state = PersonalUpdateDto(phase = "checking")
-        scope.launch {
+        activeJob = scope.launch {
             try {
                 val config = configuration()
                 state = state.copy(currentVersion = config.currentVersion)
@@ -176,13 +201,19 @@ internal object PersonalWindowsUpdate {
             } catch (_: java.nio.file.NoSuchFileException) {
                 state = state.copy(phase = "error", error = "not_configured")
             } catch (cancelled: CancellationException) {
+                state = state.copy(phase = "cancelled", error = null)
                 throw cancelled
+            } catch (_: SocketTimeoutException) {
+                state = state.copy(phase = "error", error = "timeout")
             } catch (_: java.io.IOException) {
                 state = state.copy(phase = "error", error = "network_error")
             } catch (_: Exception) {
                 state = state.copy(phase = "error", error = "invalid_feed")
             } finally {
-                synchronized(this@PersonalWindowsUpdate) { working = false }
+                synchronized(this@PersonalWindowsUpdate) {
+                    working = false
+                    activeJob = null
+                }
             }
         }
         return state
@@ -195,48 +226,91 @@ internal object PersonalWindowsUpdate {
         val release = offered ?: return check()
         working = true
         state = state.copy(phase = "downloading", downloaded = 0, installerPath = null, error = null)
-        scope.launch {
-            var pending: Path? = null
+        activeJob = scope.launch {
+            var part: Path? = null
+            var deletePart = false
             try {
                 val directory = Path.of(System.getProperty("user.home"), ".ag-player", "updates")
                 Files.createDirectories(directory)
-                val part = Files.createTempFile(directory, ".download-", ".msix")
-                pending = part
-                fetch(config, release.path) { connection ->
-                    require(connection.contentLengthLong == -1L || connection.contentLengthLong == release.size)
+                val partPath = directory.resolve(".download-${release.version}.msix.part")
+                part = partPath
+                val existing = if (Files.isRegularFile(partPath)) Files.size(partPath).takeIf { it in 1 until release.size } ?: 0L else 0L
+                if (Files.exists(partPath) && existing == 0L) Files.deleteIfExists(partPath)
+                fetch(
+                    config = config,
+                    path = release.path,
+                    rangeStart = existing.takeIf { it > 0L },
+                    allowedStatuses = if (existing > 0L) setOf(HttpsURLConnection.HTTP_OK, HttpsURLConnection.HTTP_PARTIAL) else setOf(HttpsURLConnection.HTTP_OK),
+                ) { connection ->
+                    val resumed = existing > 0L && connection.responseCode == HttpsURLConnection.HTTP_PARTIAL
+                    val startOffset =
+                        if (resumed) {
+                            if (!parseWindowsContentRangeStart(connection.getHeaderField("Content-Range"), existing, release.size)) {
+                                deletePart = true
+                                error("Invalid Content-Range")
+                            }
+                            existing
+                        } else {
+                            0L
+                        }
+                    val remainingExpected = release.size - startOffset
+                    require(connection.contentLengthLong == -1L || connection.contentLengthLong == remainingExpected)
+                    state = state.copy(downloaded = startOffset)
+                    val openOptions =
+                        if (resumed) {
+                            arrayOf(StandardOpenOption.WRITE, StandardOpenOption.APPEND)
+                        } else {
+                            arrayOf(StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)
+                        }
                     connection.inputStream.use { input ->
-                        Files.newOutputStream(part).use { output ->
+                        Files.newOutputStream(partPath, *openOptions).use { output ->
                             val buffer = ByteArray(64 * 1024)
-                            var remaining = release.size
+                            var remaining = remainingExpected
                             while (remaining > 0) {
+                                coroutineContext.ensureActive()
                                 val count = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
                                 require(count > 0)
                                 output.write(buffer, 0, count)
                                 remaining -= count
                                 state = state.copy(downloaded = release.size - remaining)
                             }
+                            coroutineContext.ensureActive()
                             require(input.read() == -1)
                         }
                     }
                 }
                 state = state.copy(phase = "verifying")
-                verifyWindowsArtifact(part, release)
-                verifyMsixIdentity(part, config, release)
-                verifyMsixSigner(part, config)
+                try {
+                    verifyWindowsArtifact(partPath, release)
+                    verifyMsixIdentity(partPath, config, release)
+                    verifyMsixSigner(partPath, config)
+                } catch (bad: Exception) {
+                    deletePart = true
+                    throw bad
+                }
                 val target = directory.resolve("AGPlayer-${release.version}.msix")
-                Files.move(part, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                Files.move(partPath, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                deletePart = true
+                // Keep the HTTPS App Installer descriptor alongside the verified local MSIX for feed reference,
+                // and launch the verified local MSIX directly so App Installer does not re-download 160 MB.
                 val descriptor = directory.resolve("AGPlayer-${release.version}.appinstaller")
                 Files.writeString(descriptor, windowsInstallerDescriptor(config, release))
-                state = state.copy(phase = "ready", installerPath = descriptor.toString())
+                state = state.copy(phase = "ready", installerPath = target.toString())
             } catch (cancelled: CancellationException) {
+                state = state.copy(phase = "cancelled", error = null)
                 throw cancelled
+            } catch (_: SocketTimeoutException) {
+                state = state.copy(phase = "error", error = "timeout")
             } catch (_: java.io.IOException) {
                 state = state.copy(phase = "error", error = "network_error")
             } catch (_: Exception) {
                 state = state.copy(phase = "error", error = "invalid_package")
             } finally {
-                pending?.let { runCatching { Files.deleteIfExists(it) } }
-                synchronized(this@PersonalWindowsUpdate) { working = false }
+                if (deletePart) part?.let { runCatching { Files.deleteIfExists(it) } }
+                synchronized(this@PersonalWindowsUpdate) {
+                    working = false
+                    activeJob = null
+                }
             }
         }
         return state
@@ -251,12 +325,21 @@ internal object PersonalWindowsUpdate {
         return Json.decodeFromString<WindowsUpdateConfig>(Files.readString(path)).also { it.validate() }
     }
 
-    private fun <T> fetch(config: WindowsUpdateConfig, path: String, use: (HttpsURLConnection) -> T): T {
+    private fun <T> fetch(
+        config: WindowsUpdateConfig,
+        path: String,
+        rangeStart: Long? = null,
+        allowedStatuses: Set<Int> = setOf(HttpsURLConnection.HTTP_OK),
+        use: (HttpsURLConnection) -> T,
+    ): T {
         val connection = URI(config.origin + path).toURL().openConnection() as HttpsURLConnection
         connection.instanceFollowRedirects = false
         connection.connectTimeout = 5000
         connection.readTimeout = 15000
         connection.setRequestProperty("Accept-Encoding", "identity")
+        if (rangeStart != null && rangeStart > 0L) {
+            connection.setRequestProperty("Range", "bytes=$rangeStart-")
+        }
         if (config.tlsCa.isNotEmpty()) {
             val certificate = CertificateFactory.getInstance("X.509").generateCertificate(Base64.getDecoder().decode(config.tlsCa).inputStream())
             val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null); setCertificateEntry("lan-ca", certificate) }
@@ -264,7 +347,7 @@ internal object PersonalWindowsUpdate {
             connection.sslSocketFactory = SSLContext.getInstance("TLS").apply { init(null, managers.trustManagers, null) }.socketFactory
         }
         return try {
-            if (connection.responseCode != HttpsURLConnection.HTTP_OK) throw java.io.IOException("Update server did not return a complete response")
+            if (connection.responseCode !in allowedStatuses) throw java.io.IOException("Update server did not return a complete response")
             use(connection)
         } finally {
             connection.disconnect()

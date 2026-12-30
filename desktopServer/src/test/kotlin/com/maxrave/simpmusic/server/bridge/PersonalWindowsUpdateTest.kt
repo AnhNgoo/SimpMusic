@@ -132,6 +132,23 @@ class PersonalWindowsUpdateTest {
     }
 
     @Test
+    fun contentRangeHeaderMustMatchRequestedOffsetAndTotal() {
+        org.junit.Assert.assertTrue(parseWindowsContentRangeStart("bytes 100-999/1000", 100L, 1000L))
+        org.junit.Assert.assertFalse(parseWindowsContentRangeStart(null, 100L, 1000L))
+        org.junit.Assert.assertFalse(parseWindowsContentRangeStart("bytes 99-999/1000", 100L, 1000L))
+        org.junit.Assert.assertFalse(parseWindowsContentRangeStart("bytes 100-998/1000", 100L, 1000L))
+        org.junit.Assert.assertFalse(parseWindowsContentRangeStart("bytes 100-999/1001", 100L, 1000L))
+        org.junit.Assert.assertFalse(parseWindowsContentRangeStart("bytes */1000", 100L, 1000L))
+    }
+
+    @Test
+    fun cancelWhenIdleLeavesStateUnchanged() {
+        val before = PersonalWindowsUpdate.status()
+        val after = PersonalWindowsUpdate.cancel()
+        assertEquals(before.phase, after.phase)
+    }
+
+    @Test
     fun exactCandidateSignerIsPinnedWhenFixtureProvided() {
         val candidate = System.getenv("AG_PLAYER_TEST_MSIX")
         org.junit.Assume.assumeTrue("Release fixture is supplied by Windows QA", candidate != null)

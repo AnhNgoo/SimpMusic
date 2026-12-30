@@ -156,3 +156,7 @@ pub fn check_personal_update(client: &Client) -> Request<PersonalUpdate> {
 pub fn download_personal_update(client: &Client) -> Request<PersonalUpdate> {
     client.post_for("/settings/personal-update/download", &json!({}))
 }
+
+pub fn cancel_personal_update(client: &Client) -> Request<PersonalUpdate> {
+    client.post_for("/settings/personal-update/cancel", &json!({}))
+}

@@ -6,14 +6,18 @@
     <string name="ag_update_checking">Đang kiểm tra cập nhật…</string>
     <string name="ag_update_rechecking">Đã tìm thấy bản dựng %1$d trước đó. Đang kiểm tra lại…</string>
     <string name="ag_update_current">Bạn đang dùng bản dựng mới nhất trên máy chủ cập nhật.</string>
+    <string name="ag_update_current_version">Phiên bản hiện tại: %1$s (build %2$d). Bạn đang dùng bản dựng mới nhất trên máy chủ cập nhật.</string>
     <string name="ag_update_available">Đã có bản dựng %1$d. Hãy tải xuống rồi xác nhận cài đặt trong Android.</string>
+    <string name="ag_update_available_versions">Phiên bản hiện tại: %1$s (build %2$d). Đã có bản dựng %3$d. Hãy tải xuống rồi xác nhận cài đặt trong Android.</string>
     <string name="ag_update_install">Cập nhật</string>
     <string name="ag_update_check_failed">Không kiểm tra được cập nhật. Hãy kiểm tra kết nối tới máy chủ trong mạng nội bộ rồi thử lại.</string>
+    <string name="ag_update_timeout">Hết thời gian chờ máy chủ cập nhật. Hãy kiểm tra kết nối LAN rồi thử lại.</string>
     <string name="ag_update_retry">Thử lại</string>
     <string name="ag_update_permission">Trong cài đặt Android, hãy cho phép cài ứng dụng từ AG Player. Sau đó quay lại AG Player và chọn Cập nhật lần nữa.</string>
     <string name="ag_update_open_settings">Mở cài đặt Android</string>
     <string name="ag_update_downloading">Đang tải xuống… %1$d%%</string>
     <string name="ag_update_verifying">Đang xác minh bản tải xuống…</string>
     <string name="ag_update_download_failed">Không tải xuống hoặc xác minh được bản cập nhật. Hãy thử lại.</string>
+    <string name="ag_update_install_cancelled">Đã hủy cập nhật. Phiên bản hiện tại và dữ liệu vẫn được giữ nguyên.</string>
     <string name="ag_update_install_failed">Bản cập nhật chưa được cài đặt.</string>
 </resources>

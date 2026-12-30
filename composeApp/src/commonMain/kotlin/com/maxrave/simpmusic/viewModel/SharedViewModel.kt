@@ -1852,8 +1852,15 @@ class SharedViewModel(
     fun stopPlayer() {
         _nowPlayingScreenData.value = NowPlayingScreenData.initial()
         _nowPlayingState.value = null
-        mediaPlayerHandler.resetSongAndQueue()
-        onUIEvent(UIEvent.Stop)
+        viewModelScope.launch {
+            stopAndClearPersistedPlayback(
+                stopPlayerEvent = { mediaPlayerHandler.onPlayerEvent(PlayerEvent.Stop) },
+                resetQueue = { mediaPlayerHandler.resetSongAndQueue() },
+                clearRecentSong = { mediaId, position -> dataStoreManager.saveRecentSong(mediaId, position, 0L) },
+                clearSavedPlaylist = { playlist -> dataStoreManager.setPlaylistFromSaved(playlist) },
+                removeSavedQueue = { songRepository.removeQueue() },
+            )
+        }
     }
 
     fun createLocalPlaylist(title: String) {

@@ -1624,12 +1624,15 @@
     <string name="ag_update_checking">Checking the personal update server…</string>
     <string name="ag_update_current">Version %1$s is up to date on this channel.</string>
     <string name="ag_update_available">Version %1$s is available.</string>
+    <string name="ag_update_available_versions">Current version: %1$s. Version %2$s is available.</string>
     <string name="ag_update_downloading">Downloading update: %1$d%%</string>
     <string name="ag_update_verifying">Verifying package identity, signature and download…</string>
     <string name="ag_update_ready">Update verified. Open App Installer to review and confirm installation. Playback may stop when the app is updated.</string>
     <string name="ag_update_open_installer">Open App Installer</string>
     <string name="ag_update_installer_opened">App Installer was requested. Complete its confirmation, then reopen AG Player to verify the new version. Installation has not been confirmed by AG Player.</string>
+    <string name="ag_update_cancelled">Update cancelled. You can resume or check again anytime. Your music and settings are safe.</string>
     <string name="ag_update_not_configured">The personal update channel is not configured in this build.</string>
+    <string name="ag_update_timeout">The update server timed out. Check your LAN connection and try again.</string>
     <string name="ag_update_network_error">Cannot reach the update server. Check your LAN connection and try again. Your music and settings are safe.</string>
     <string name="ag_update_invalid_feed">The update manifest or channel configuration could not be verified. No update was installed.</string>
     <string name="ag_update_invalid_package">The downloaded package could not be verified. No update was installed. Try downloading it again.</string>

@@ -35,10 +35,13 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.lang.ref.WeakReference
+import java.net.SocketTimeoutException
 import java.net.URI
 import java.security.KeyFactory
 import java.security.KeyStore
+import java.security.MessageDigest
 import java.security.Signature
 import java.security.cert.CertificateFactory
 import java.security.spec.X509EncodedKeySpec
@@ -125,8 +128,11 @@ internal object PersonalUpdate {
         val dialog = AlertDialog.Builder(activity)
             .setTitle(R.string.ag_update_title)
             .setMessage(
-                if (cachedVersion > BuildConfig.VERSION_CODE) activity.getString(R.string.ag_update_rechecking, cachedVersion)
-                else activity.getString(R.string.ag_update_checking),
+                if (cachedVersion > BuildConfig.VERSION_CODE) {
+                    activity.getString(R.string.ag_update_rechecking, cachedVersion)
+                } else {
+                    activity.getString(R.string.ag_update_checking)
+                },
             )
             .setNegativeButton(android.R.string.cancel, null)
             .show()
@@ -139,9 +145,13 @@ internal object PersonalUpdate {
                 dialog.dismiss()
                 val result = AlertDialog.Builder(activity).setTitle(R.string.ag_update_title)
                 if (release == null) {
-                    result.setMessage(R.string.ag_update_current).setPositiveButton(android.R.string.ok, null)
+                    result.setMessage(
+                        activity.getString(R.string.ag_update_current_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+                    ).setPositiveButton(android.R.string.ok, null)
                 } else {
-                    result.setMessage(activity.getString(R.string.ag_update_available, release.version))
+                    result.setMessage(
+                        activity.getString(R.string.ag_update_available_versions, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, release.version),
+                    )
                         .setNegativeButton(android.R.string.cancel, null)
                         .setPositiveButton(R.string.ag_update_install) { _, _ -> install(activity, release) }
                 }
@@ -152,7 +162,8 @@ internal object PersonalUpdate {
                 Logger.w("PersonalUpdate", "LAN update check failed (${failure.javaClass.simpleName})")
                 if (!dialog.isShowing) return@launch
                 dialog.dismiss()
-                showRetry(activity, R.string.ag_update_check_failed) { showUpdates(activity) }
+                val message = if (failure is SocketTimeoutException) R.string.ag_update_timeout else R.string.ag_update_check_failed
+                showRetry(activity, message) { showUpdates(activity) }
             }
         }
         dialog.setOnDismissListener { check.cancel() }
@@ -261,31 +272,88 @@ internal object PersonalUpdate {
     }
 
     private suspend fun stage(context: Context, release: Release, onProgress: (Int) -> Unit) {
-        val apk = File.createTempFile("ag-update-", ".apk", context.cacheDir)
+        val apk = File(context.cacheDir, "ag-update-${release.version}.apk.part")
+        var deletePart = false
         try {
             val scope = coroutineContext
             val deadline = SystemClock.elapsedRealtime() + DOWNLOAD_TIMEOUT
-            get(release.path) { connection ->
-                require(connection.contentLengthLong == -1L || connection.contentLengthLong == release.size)
+            val existing = apk.takeIf { it.isFile && it.length() in 1 until release.size }?.length() ?: 0L
+            if (apk.exists() && existing == 0L) apk.delete()
+            get(
+                path = release.path,
+                rangeStart = existing.takeIf { it > 0L },
+                allowedStatuses = if (existing > 0L) setOf(HttpsURLConnection.HTTP_OK, HttpsURLConnection.HTTP_PARTIAL) else setOf(HttpsURLConnection.HTTP_OK),
+            ) { connection ->
+                val resumed = existing > 0L && connection.responseCode == HttpsURLConnection.HTTP_PARTIAL
+                val startOffset =
+                    if (resumed) {
+                        if (!parseContentRangeStart(connection.getHeaderField("Content-Range"), existing, release.size)) {
+                            deletePart = true
+                            error("Invalid Content-Range")
+                        }
+                        existing
+                    } else {
+                        0L
+                    }
+                val expectedRemaining = release.size - startOffset
+                require(connection.contentLengthLong == -1L || connection.contentLengthLong == expectedRemaining)
+                val digest = MessageDigest.getInstance("SHA-256")
+                if (resumed) {
+                    apk.inputStream().use { prefix ->
+                        val buf = ByteArray(64 * 1024)
+                        var readTotal = 0L
+                        while (readTotal < startOffset) {
+                            val n = prefix.read(buf, 0, minOf(buf.size.toLong(), startOffset - readTotal).toInt())
+                            if (n <= 0) {
+                                deletePart = true
+                                error("Partial update file unreadable")
+                            }
+                            digest.update(buf, 0, n)
+                            readTotal += n
+                        }
+                    }
+                }
                 connection.inputStream.use { input ->
-                    apk.outputStream().use { output ->
-                        copyVerifiedUpdate(input, output, release.size, release.sha256, {
-                            scope.ensureActive()
-                            require(SystemClock.elapsedRealtime() < deadline)
-                        }, onProgress)
+                    FileOutputStream(apk, resumed).use { output ->
+                        try {
+                            copyVerifiedUpdate(
+                                input = input,
+                                output = output,
+                                size = release.size,
+                                expectedHash = release.sha256,
+                                checkActive = {
+                                    scope.ensureActive()
+                                    require(SystemClock.elapsedRealtime() < deadline)
+                                },
+                                onProgress = onProgress,
+                                initialBytes = startOffset,
+                                digest = digest,
+                            )
+                        } catch (failure: IllegalArgumentException) {
+                            if (failure.message == "Update checksum mismatch" || failure.message == "Unexpected data after update payload") {
+                                deletePart = true
+                            }
+                            throw failure
+                        }
                     }
                 }
             }
             @Suppress("DEPRECATION")
-            val candidate = context.packageManager.getPackageArchiveInfo(apk.path, signatureFlag()) ?: error("Invalid APK")
+            val candidate = context.packageManager.getPackageArchiveInfo(apk.path, signatureFlag()) ?: run {
+                deletePart = true
+                error("Invalid APK")
+            }
             @Suppress("DEPRECATION")
             val installed = context.packageManager.getPackageInfo(context.packageName, signatureFlag())
-            require(candidate.packageName == context.packageName && version(candidate) == release.version && release.version > version(installed))
-            require(signers(candidate).isNotEmpty() && signers(candidate) == signers(installed))
+            if (candidate.packageName != context.packageName || version(candidate) != release.version || release.version <= version(installed) || signers(candidate).isEmpty() || signers(candidate) != signers(installed)) {
+                deletePart = true
+                throw IllegalArgumentException("APK identity, version, or signer mismatch")
+            }
             scope.ensureActive()
             commit(context, apk, release.size)
+            deletePart = true
         } finally {
-            apk.delete()
+            if (deletePart) apk.delete()
         }
     }
 
@@ -308,7 +376,11 @@ internal object PersonalUpdate {
                 session.commit(PendingIntent.getBroadcast(context, sessionId, callback, flags).intentSender)
             }
         } catch (failure: Exception) {
-            runCatching { installer.abandonSession(sessionId) }
+            try {
+                installer.abandonSession(sessionId)
+            } catch (_: Exception) {
+                // Best-effort cleanup of abandoned PackageInstaller session.
+            }
             throw failure
         }
     }
@@ -324,17 +396,25 @@ internal object PersonalUpdate {
         if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners else info.signatures
     ).orEmpty().map { Base64.getEncoder().encodeToString(it.toByteArray()) }.toSet()
 
-    private fun <T> get(path: String, block: (HttpsURLConnection) -> T): T {
+    private fun <T> get(
+        path: String,
+        rangeStart: Long? = null,
+        allowedStatuses: Set<Int> = setOf(HttpsURLConnection.HTTP_OK),
+        block: (HttpsURLConnection) -> T,
+    ): T {
         val url = URI(BuildConfig.AG_UPDATE_ORIGIN).resolve(path).toURL()
         val connection = (url.openConnection() as HttpsURLConnection).apply {
             instanceFollowRedirects = false
             connectTimeout = 4000
             readTimeout = 15000
             setRequestProperty("Accept-Encoding", "identity")
+            if (rangeStart != null && rangeStart > 0L) {
+                setRequestProperty("Range", "bytes=$rangeStart-")
+            }
             privateTls?.let { sslSocketFactory = it.socketFactory }
         }
         try {
-            require(connection.responseCode == HttpsURLConnection.HTTP_OK)
+            require(connection.responseCode in allowedStatuses) { "Unexpected HTTP status ${connection.responseCode}" }
             return block(connection)
         } finally {
             connection.disconnect()
@@ -381,6 +461,7 @@ class PersonalInstallResult : BroadcastReceiver() {
                 PersonalUpdate.presentConfirmation(context, confirmation)
             }
             PackageInstaller.STATUS_SUCCESS -> Unit
+            PackageInstaller.STATUS_FAILURE_ABORTED -> Toast.makeText(context, R.string.ag_update_install_cancelled, Toast.LENGTH_SHORT).show()
             else -> Toast.makeText(context, R.string.ag_update_install_failed, Toast.LENGTH_LONG).show()
         }
     }

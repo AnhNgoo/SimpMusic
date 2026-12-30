@@ -184,6 +184,7 @@ private fun Route.rowRoutes(
     get("/personal-update") { call.respondJson(PersonalWindowsUpdate.status()) }
     post("/personal-update/check") { call.respondJson(PersonalWindowsUpdate.check()) }
     post("/personal-update/download") { call.respondJson(PersonalWindowsUpdate.download()) }
+    post("/personal-update/cancel") { call.respondJson(PersonalWindowsUpdate.cancel()) }
     postCommand("/backup") { jobs.backup() }
     postCommand("/restore") { jobs.restore(it.decodeBody<SettingValueDto>().value) }
     postCommand("/import") { jobs.startImport(it.decodeBody<ImportFileDto>()) }
