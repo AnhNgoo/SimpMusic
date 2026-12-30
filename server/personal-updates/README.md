@@ -1,5 +1,5 @@
 # Personal release store (WSL)
-This is a read-only HTTPS release store and an atomic publisher. It is not the Android/Windows updater yet. Do not distribute a build until it has a distinct application identity, real platform signatures and passed QA.
+This is the read-only HTTPS release store and atomic publisher for the personal Android and Windows updaters. Verify package identities and native release signatures before publishing an artifact.
 
 Run the independent suite:
 ```sh
@@ -32,7 +32,7 @@ python3 https_server.py --root /srv/ag-player/releases-store --bind PRIVATE_LAN_
   --cert /path/to/tls.crt --key /path/to/tls.key --port 8443
 ```
 
-Next: integrate platform-native updaters, MSIX .appinstaller endpoint, pinned manifest key, boot-time services, trusted LAN client configuration, retention and real device QA. Do not use this module as a production release pipeline until those gates pass.
+The optional Windows Wi-Fi relay advertises the same feed via DNS-SD. See [WSL and Wi-Fi deployment](../../scripts/personal/WSL-deployment.md) for setup and platform testing.
 
 ## Native Windows App Installer channel (candidate)
 
