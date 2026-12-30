@@ -148,6 +148,14 @@ internal class Duties(
         opened = scope.launch { countOpening() }
         forgetInterruptedDownloads()
         release = scope.async { if (dataStore.autoCheckForUpdates.first() == TRUE) latestRelease(dataStore, updates) else null }
+        if (System.getProperty("os.name").startsWith("Windows")) {
+            scope.launch {
+                while (true) {
+                    if (dataStore.autoCheckForUpdates.first() == TRUE) PersonalWindowsUpdate.check()
+                    delay(6.hours)
+                }
+            }
+        }
     }
 
     private suspend fun countOpening() {
@@ -201,7 +209,8 @@ internal class Duties(
 
 /** Asks the channel picked in Settings for its latest release; null when it has none to tell of. */
 internal suspend fun latestRelease(dataStore: DataStoreManager, updates: UpdateRepository): ReleaseDto? {
-    if (System.getProperty("os.name").startsWith("Windows")) return null // Windows App Installer owns this channel.
+    // Windows uses the signed personal channel and its explicit status endpoint.
+    if (System.getProperty("os.name").startsWith("Windows")) return null
     dataStore.putString("CheckForUpdateAt", System.currentTimeMillis().toString())
     val answer =
         when (dataStore.updateChannel.first()) {

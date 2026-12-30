@@ -23,6 +23,7 @@ mod accounts;
 pub mod crash;
 mod library_sync;
 mod login_sync;
+mod personal_update;
 mod update;
 
 use self::update::Raised;
@@ -51,6 +52,10 @@ pub fn login_sync(_: &mut Window, cx: &mut App) {
 /// The phones whose library this computer keeps in step with its own.
 pub fn library_sync(_: &mut Window, cx: &mut App) {
     show(cx, library_sync::PairedPhones::new);
+}
+
+pub fn personal_update(cx: &mut App) {
+    show(cx, personal_update::PersonalUpdate::new);
 }
 /// Offers the release when it is newer than this build.
 pub fn update(release: Release, cx: &mut App) {

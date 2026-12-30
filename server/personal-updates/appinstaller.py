@@ -95,7 +95,4 @@ def render_appinstaller(manifest: dict) -> bytes:
     root = ET.Element(tag("AppInstaller"), Version=version, Uri=origin+APPINSTALLER_ROUTE)
     ET.SubElement(root, tag("MainPackage"), Name=WINDOWS_NAME, Publisher=meta["publisher"], Version=version,
                   ProcessorArchitecture=WINDOWS_ARCH, Uri=origin+"/"+path)
-    update = ET.SubElement(root, tag("UpdateSettings"))
-    ET.SubElement(update, tag("OnLaunch"), HoursBetweenUpdateChecks="0", ShowPrompt="false", UpdateBlocksActivation="false")
-    ET.SubElement(update, tag("AutomaticBackgroundTask"))
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)

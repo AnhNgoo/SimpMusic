@@ -123,3 +123,36 @@ pub fn dismiss_import(client: &Client) -> Request<()> {
 pub fn check_for_update(client: &Client) -> Request<Found> {
     client.post_for("/settings/check-update", &json!({}))
 }
+
+#[derive(Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PersonalUpdate {
+    pub phase: String,
+    pub current_version: String,
+    pub available_version: Option<String>,
+    pub downloaded: i64,
+    pub total: i64,
+    pub installer_path: Option<String>,
+    pub error: Option<String>,
+}
+
+impl PersonalUpdate {
+    pub fn busy(&self) -> bool {
+        matches!(
+            self.phase.as_str(),
+            "checking" | "downloading" | "verifying"
+        )
+    }
+}
+
+pub fn personal_update(client: &Client) -> Request<PersonalUpdate> {
+    client.get("/settings/personal-update", &[])
+}
+
+pub fn check_personal_update(client: &Client) -> Request<PersonalUpdate> {
+    client.post_for("/settings/personal-update/check", &json!({}))
+}
+
+pub fn download_personal_update(client: &Client) -> Request<PersonalUpdate> {
+    client.post_for("/settings/personal-update/download", &json!({}))
+}

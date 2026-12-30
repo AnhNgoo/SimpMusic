@@ -48,7 +48,7 @@ class AppInstallerTest(unittest.TestCase):
             with self.subTest(path=path),self.assertRaises(ValueError):
                 render_appinstaller({"version":7,"windows":meta,"artifacts":{"windows":{"path":path}}})
 
-    def test_background_no_forced_shutdown_or_downgrade(self):
+    def test_descriptor_requires_manual_installation(self):
         meta = windows_metadata(self.path, BASE, PUBLISHER)
         payload = {"version":7,"windows":meta,"artifacts":{"windows":{"path":"releases/7/windows.msix"}}}
         root = ET.fromstring(render_appinstaller(payload))
@@ -57,11 +57,7 @@ class AppInstallerTest(unittest.TestCase):
         package = root.find(f"{{{NS}}}MainPackage")
         self.assertEqual(package.attrib, {"Name":"AgPlayer","Publisher":PUBLISHER,"Version":"1.2.3.4",
                          "ProcessorArchitecture":"x64","Uri":BASE+"/releases/7/windows.msix"})
-        update = root.find(f"{{{NS}}}UpdateSettings")
-        self.assertIsNotNone(update.find(f"{{{NS}}}AutomaticBackgroundTask"))
-        self.assertEqual(update.find(f"{{{NS}}}OnLaunch").attrib,
-            {"HoursBetweenUpdateChecks":"0","ShowPrompt":"false","UpdateBlocksActivation":"false"})
-        self.assertIsNone(update.find(f"{{{NS}}}ForceUpdateFromAnyVersion"))
+        self.assertIsNone(root.find(f"{{{NS}}}UpdateSettings"))
 
 class ReleaseInstallerTest(unittest.TestCase):
     def setUp(self):

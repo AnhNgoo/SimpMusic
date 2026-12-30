@@ -307,6 +307,10 @@ pub fn backup(rows: &Rows, cx: &App) -> SettingGroup {
 }
 
 fn check_for_update(page: &mut SettingsPage, cx: &mut Context<SettingsPage>) {
+    if cfg!(windows) {
+        dialogs::personal_update(cx);
+        return;
+    }
     page.checking = true;
     let page = cx.weak_entity();
     store::ask(api::services::check_for_update, cx, move |answer, cx| {
@@ -356,17 +360,15 @@ pub fn about(rows: &Rows, checking: bool) -> SettingGroup {
     let link = |id: &'static str, title, subtitle: &'static str, url: &'static str| {
         SettingItem::new(id, title, subtitle).on_click(move |_, _, cx| super::open_link(url, cx))
     };
-    let mut group = rows
-        .group(t!(about_us))
-        .row(
-            SettingItem::new(
-                "version",
-                t!(version),
-                t!(version_format, env!("SIMPMUSIC_VERSION")),
-            )
-            .on_click(|_, _, cx| nav::open(Route::Credits, cx)),
-        );
-    if !cfg!(windows) {
+    let mut group = rows.group(t!(about_us)).row(
+        SettingItem::new(
+            "version",
+            t!(version),
+            t!(version_format, env!("SIMPMUSIC_VERSION")),
+        )
+        .on_click(|_, _, cx| nav::open(Route::Credits, cx)),
+    );
+    {
         group = group.row(rows.switch(
             keys::AUTO_CHECK_FOR_UPDATES,
             t!(auto_check_for_update),
@@ -394,8 +396,14 @@ pub fn about(rows: &Rows, checking: bool) -> SettingGroup {
             )
             .on_click(rows.page(|page, _, cx| check_for_update(page, cx))),
         );
+    } else {
+        group = group.row(
+            SettingItem::new("personal-update", t!(ag_update_title), t!(check_for_update))
+                .on_click(rows.page(|page, _, cx| check_for_update(page, cx))),
+        );
     }
-    group.row(link("author", t!(author), t!(maxrave_dev), AUTHOR))
+    group
+        .row(link("author", t!(author), t!(maxrave_dev), AUTHOR))
         .row(link("follow-x", t!(follow_me_on_x), words::X_HANDLE, X))
         .row(link(
             "developer-blog",

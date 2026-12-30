@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ag_update_title">AG Player updates</string>
+    <string name="ag_update_confirm">Confirm the AG Player update</string>
+    <string name="ag_update_unconfigured">LAN updates are unavailable in this build.</string>
+    <string name="ag_update_checking">Checking for updates…</string>
+    <string name="ag_update_rechecking">Build %1$d was found earlier. Checking again…</string>
+    <string name="ag_update_current">You’re on the latest build published to your update server.</string>
+    <string name="ag_update_available">Build %1$d is available. Download it and confirm the installation in Android.</string>
+    <string name="ag_update_install">Update</string>
+    <string name="ag_update_check_failed">Couldn’t check for updates. Check your connection to the LAN update server and try again.</string>
+    <string name="ag_update_retry">Retry</string>
+    <string name="ag_update_permission">Allow installation from AG Player in Android settings. Then return to AG Player and choose Update again.</string>
+    <string name="ag_update_open_settings">Open Android settings</string>
+    <string name="ag_update_downloading">Downloading… %1$d%%</string>
+    <string name="ag_update_verifying">Verifying the download…</string>
+    <string name="ag_update_download_failed">Couldn’t download or verify the update. Try again.</string>
+    <string name="ag_update_install_failed">The update wasn’t installed.</string>
+</resources>

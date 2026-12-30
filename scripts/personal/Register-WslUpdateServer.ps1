@@ -24,7 +24,9 @@ function Quote-TaskArgument([string] $Value) {
     if ($Value -match '["\r\n\x00]' -or $Value.EndsWith('\')) {
         throw 'Invalid scheduled-task argument.'
     }
-    return '"' + $Value + '"'
+    # WSL parses leading switches from the raw Windows command line.
+    if ($Value -match '\s') { return '"' + $Value + '"' }
+    return $Value
 }
 foreach ($path in @($ServerScript,$StoreRoot,$TlsCert,$TlsKey)) { Assert-PosixPath $path }
 if ($ManifestPublicKey) { Assert-PosixPath $ManifestPublicKey }
@@ -36,7 +38,7 @@ if ($ip.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork) { th
 $b = $ip.GetAddressBytes()
 $private = ($b[0] -eq 10) -or ($b[0] -eq 172 -and $b[1] -ge 16 -and $b[1] -le 31) -or ($b[0] -eq 192 -and $b[1] -eq 168) -or ($BindAddress -eq '127.0.0.1')
 if (!$private) { throw 'Bind only to a private LAN address or loopback, never a wildcard/public IP.' }
-$wsl = (Get-Command wsl.exe -CommandType Application).Source
+$wsl = (Get-Command wsl.exe -CommandType Application | Select-Object -First 1).Source
 $taskName = 'AG Player - WSL update server'
 if ((Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) -and !$Replace) {
     throw 'Task already exists. Review it and use -Replace only when intentionally updating it.'
@@ -49,7 +51,10 @@ foreach ($file in $files) {
 }
 & $wsl --distribution $Distro --exec test -d $StoreRoot
 if ($LASTEXITCODE -ne 0) { throw "WSL store does not exist: $StoreRoot" }
-$argsList = @('--distribution',$Distro,'--exec','python3',$ServerScript,'--root',$StoreRoot,'--bind',$BindAddress,'--port',[string]$Port,'--cert',$TlsCert,'--key',$TlsKey)
+$python = '/usr/bin/python3'
+& $wsl --distribution $Distro --exec test -x $python
+if ($LASTEXITCODE -ne 0) { throw "Install Python 3 in $Distro at $python." }
+$argsList = @('--distribution',$Distro,'--cd','/','--exec',$python,'-B',$ServerScript,'--root',$StoreRoot,'--bind',$BindAddress,'--port',[string]$Port,'--cert',$TlsCert,'--key',$TlsKey)
 if ($ManifestPublicKey) { $argsList += @('--manifest-public-key',$ManifestPublicKey) }
 $arguments = ($argsList | ForEach-Object { Quote-TaskArgument $_ }) -join ' '
 $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name

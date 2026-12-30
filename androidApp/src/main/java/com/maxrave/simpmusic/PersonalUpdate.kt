@@ -13,6 +13,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
+import android.widget.ProgressBar
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.net.toUri
@@ -28,6 +29,7 @@ import androidx.work.WorkerParameters
 import com.maxrave.logger.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -37,12 +39,12 @@ import java.lang.ref.WeakReference
 import java.net.URI
 import java.security.KeyFactory
 import java.security.KeyStore
-import java.security.MessageDigest
 import java.security.Signature
 import java.security.cert.CertificateFactory
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.coroutineContext
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
@@ -50,12 +52,12 @@ import javax.net.ssl.TrustManagerFactory
 internal object PersonalUpdate {
     private const val MAX_MANIFEST = 65536
     private const val MAX_APK = 512L * 1024 * 1024
-    private const val CHECK_INTERVAL = 60 * 60_000L
+    private const val CHECK_TIMEOUT = 30_000L
+    private const val DOWNLOAD_TIMEOUT = 15 * 60_000L
     private const val WORK_NAME = "ag-player-lan-update"
     private const val AVAILABLE = "available-version"
     private const val CONFIRM_NOTIFICATION = 17401
-    private var nextCheck = 0L
-    private var checking = false
+    private var updateDialog = WeakReference<AlertDialog>(null)
     private var foreground = WeakReference<MainActivity>(null)
     private var pendingConfirmation: Intent? = null
 
@@ -79,13 +81,13 @@ internal object PersonalUpdate {
         }
         val notifications = context.getSystemService(NotificationManager::class.java)
         if (notifications.areNotificationsEnabled()) {
-            notifications.createNotificationChannel(NotificationChannel(WORK_NAME, "AG Player updates", NotificationManager.IMPORTANCE_DEFAULT))
+            notifications.createNotificationChannel(NotificationChannel(WORK_NAME, context.getString(R.string.ag_update_title), NotificationManager.IMPORTANCE_DEFAULT))
             val action = PendingIntent.getActivity(context, CONFIRM_NOTIFICATION, confirmation, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             notifications.notify(
                 CONFIRM_NOTIFICATION,
                 Notification.Builder(context, WORK_NAME)
                     .setSmallIcon(R.drawable.ag_player_monochrome)
-                    .setContentTitle("Confirm the AG Player update")
+                    .setContentTitle(context.getString(R.string.ag_update_confirm))
                     .setContentIntent(action)
                     .setAutoCancel(true)
                     .build(),
@@ -113,47 +115,70 @@ internal object PersonalUpdate {
         state(context).edit().putLong(AVAILABLE, latest()?.version ?: 0L).apply()
     }
 
-    fun checkOnForeground(activity: MainActivity, requested: Boolean = false) {
+    fun showUpdates(activity: MainActivity) {
+        if (updateDialog.get()?.isShowing == true) return
         if (!configured) {
-            if (requested) Toast.makeText(activity, "LAN updates are not configured for this build", Toast.LENGTH_SHORT).show()
+            Toast.makeText(activity, R.string.ag_update_unconfigured, Toast.LENGTH_SHORT).show()
             return
         }
-        if (checking) return
-        val discovered = state(activity).getLong(AVAILABLE, 0L) > BuildConfig.VERSION_CODE
-        if (!requested && !discovered && SystemClock.elapsedRealtime() < nextCheck) return
-        checking = true
-        nextCheck = SystemClock.elapsedRealtime() + CHECK_INTERVAL
-        activity.lifecycleScope.launch {
+        val cachedVersion = state(activity).getLong(AVAILABLE, 0L)
+        val dialog = AlertDialog.Builder(activity)
+            .setTitle(R.string.ag_update_title)
+            .setMessage(
+                if (cachedVersion > BuildConfig.VERSION_CODE) activity.getString(R.string.ag_update_rechecking, cachedVersion)
+                else activity.getString(R.string.ag_update_checking),
+            )
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+        updateDialog = WeakReference(dialog)
+        val check = activity.lifecycleScope.launch {
             try {
                 val release = withContext(Dispatchers.IO) { latest() }
-                state(activity).edit().remove(AVAILABLE).apply()
+                state(activity).edit().putLong(AVAILABLE, release?.version ?: 0L).apply()
+                if (!dialog.isShowing) return@launch
+                dialog.dismiss()
+                val result = AlertDialog.Builder(activity).setTitle(R.string.ag_update_title)
                 if (release == null) {
-                    if (requested) Toast.makeText(activity, "AG Player is up to date", Toast.LENGTH_SHORT).show()
-                    return@launch
+                    result.setMessage(R.string.ag_update_current).setPositiveButton(android.R.string.ok, null)
+                } else {
+                    result.setMessage(activity.getString(R.string.ag_update_available, release.version))
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(R.string.ag_update_install) { _, _ -> install(activity, release) }
                 }
-                if (!activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
-                AlertDialog.Builder(activity)
-                    .setTitle("AG Player update")
-                    .setMessage("Install build ${release.version} from your LAN update server?")
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .setPositiveButton("Continue") { _, _ -> install(activity, release) }
-                    .show()
+                updateDialog = WeakReference(result.show())
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
                 Logger.w("PersonalUpdate", "LAN update check failed (${failure.javaClass.simpleName})")
-                if (requested) Toast.makeText(activity, "AG Player update server unavailable", Toast.LENGTH_SHORT).show()
-            } finally {
-                checking = false
+                if (!dialog.isShowing) return@launch
+                dialog.dismiss()
+                showRetry(activity, R.string.ag_update_check_failed) { showUpdates(activity) }
             }
         }
+        dialog.setOnDismissListener { check.cancel() }
+    }
+
+    private fun showRetry(activity: MainActivity, message: Int, retry: () -> Unit) {
+        updateDialog = WeakReference(
+            AlertDialog.Builder(activity)
+                .setTitle(R.string.ag_update_title)
+                .setMessage(message)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.ag_update_retry) { dialog, _ ->
+                    dialog.dismiss()
+                    retry()
+                }
+                .show(),
+        )
     }
 
     private fun latest(): Release? = get("/latest.json") { connection ->
+        val deadline = SystemClock.elapsedRealtime() + CHECK_TIMEOUT
         val bytes = connection.inputStream.use { input ->
             val buffer = ByteArray(4096)
             val output = ByteArrayOutputStream()
             while (true) {
+                require(SystemClock.elapsedRealtime() < deadline)
                 val count = input.read(buffer)
                 if (count == -1) break
                 require(output.size() + count <= MAX_MANIFEST)
@@ -175,7 +200,8 @@ internal object PersonalUpdate {
         require(manifest.getInt("schema") == 1)
         val version = manifest.getLong("version")
         require(version in 1..2_100_000_000L)
-        if (version <= BuildConfig.VERSION_CODE) return@get null
+        require(version >= BuildConfig.VERSION_CODE) { "Update feed offers an older build" }
+        if (version == BuildConfig.VERSION_CODE.toLong()) return@get null
         val artifact = manifest.getJSONObject("artifacts").getJSONObject("android")
         val path = "/releases/$version/android.apk"
         require("/${artifact.getString("path")}" == path)
@@ -188,48 +214,75 @@ internal object PersonalUpdate {
 
     private fun install(activity: MainActivity, release: Release) {
         if (!activity.packageManager.canRequestPackageInstalls()) {
-            nextCheck = 0
-            activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${activity.packageName}".toUri()))
+            updateDialog = WeakReference(
+                AlertDialog.Builder(activity)
+                    .setTitle(R.string.ag_update_title)
+                    .setMessage(R.string.ag_update_permission)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(R.string.ag_update_open_settings) { _, _ ->
+                        activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${activity.packageName}".toUri()))
+                    }
+                    .show(),
+            )
             return
         }
-        activity.lifecycleScope.launch {
-            runCatching {
-                withContext(Dispatchers.IO) { stage(activity.applicationContext, release) }
-            }.onFailure {
-                if (it is CancellationException) throw it
-                Toast.makeText(activity, "AG Player could not verify or stage the update", Toast.LENGTH_LONG).show()
+        val progress = ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal)
+        val dialog = AlertDialog.Builder(activity)
+            .setTitle(R.string.ag_update_title)
+            .setMessage(activity.getString(R.string.ag_update_downloading, 0))
+            .setView(progress)
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+        updateDialog = WeakReference(dialog)
+        val download = activity.lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    stage(activity.applicationContext, release) { percent ->
+                        progress.post {
+                            progress.progress = percent
+                            dialog.setMessage(
+                                if (percent == 100) activity.getString(R.string.ag_update_verifying)
+                                else activity.getString(R.string.ag_update_downloading, percent),
+                            )
+                        }
+                    }
+                }
+                dialog.dismiss()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                Logger.w("PersonalUpdate", "LAN download or verification failed (${failure.javaClass.simpleName})")
+                if (!dialog.isShowing) return@launch
+                dialog.dismiss()
+                showRetry(activity, R.string.ag_update_download_failed) { showUpdates(activity) }
             }
         }
+        dialog.setOnDismissListener { download.cancel() }
     }
 
-    private fun stage(context: Context, release: Release) {
+    private suspend fun stage(context: Context, release: Release, onProgress: (Int) -> Unit) {
         val apk = File.createTempFile("ag-update-", ".apk", context.cacheDir)
         try {
-            val digest = MessageDigest.getInstance("SHA-256")
+            val scope = coroutineContext
+            val deadline = SystemClock.elapsedRealtime() + DOWNLOAD_TIMEOUT
             get(release.path) { connection ->
                 require(connection.contentLengthLong == -1L || connection.contentLengthLong == release.size)
-                val buffer = ByteArray(64 * 1024)
                 connection.inputStream.use { input ->
                     apk.outputStream().use { output ->
-                        var remaining = release.size
-                        while (remaining > 0) {
-                            val count = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
-                            require(count > 0)
-                            output.write(buffer, 0, count)
-                            digest.update(buffer, 0, count)
-                            remaining -= count
-                        }
-                        require(input.read() == -1)
+                        copyVerifiedUpdate(input, output, release.size, release.sha256, {
+                            scope.ensureActive()
+                            require(SystemClock.elapsedRealtime() < deadline)
+                        }, onProgress)
                     }
                 }
             }
-            require(MessageDigest.isEqual(digest.digest(), release.sha256))
             @Suppress("DEPRECATION")
             val candidate = context.packageManager.getPackageArchiveInfo(apk.path, signatureFlag()) ?: error("Invalid APK")
             @Suppress("DEPRECATION")
             val installed = context.packageManager.getPackageInfo(context.packageName, signatureFlag())
             require(candidate.packageName == context.packageName && version(candidate) == release.version && release.version > version(installed))
             require(signers(candidate).isNotEmpty() && signers(candidate) == signers(installed))
+            scope.ensureActive()
             commit(context, apk, release.size)
         } finally {
             apk.delete()
@@ -309,6 +362,9 @@ class PersonalUpdateWorker(context: Context, parameters: WorkerParameters) : Cor
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (failure: java.io.IOException) {
+            Logger.w("PersonalUpdate", "Background LAN update server unavailable (${failure.javaClass.simpleName})")
+            if (runAttemptCount < 2) Result.retry() else Result.success()
         } catch (failure: Exception) {
             Logger.w("PersonalUpdate", "Background LAN update check failed (${failure.javaClass.simpleName})")
             Result.success()
@@ -325,7 +381,7 @@ class PersonalInstallResult : BroadcastReceiver() {
                 PersonalUpdate.presentConfirmation(context, confirmation)
             }
             PackageInstaller.STATUS_SUCCESS -> Unit
-            else -> Toast.makeText(context, "AG Player update was not installed", Toast.LENGTH_LONG).show()
+            else -> Toast.makeText(context, R.string.ag_update_install_failed, Toast.LENGTH_LONG).show()
         }
     }
 }

@@ -42,6 +42,7 @@ import com.maxrave.ktorext.network.DohProbeResult
 import com.maxrave.simpmusic.server.bridge.EqualizerChangeDto
 import com.maxrave.simpmusic.server.bridge.EqualizerPresetDto
 import com.maxrave.simpmusic.server.bridge.ImportFileDto
+import com.maxrave.simpmusic.server.bridge.PersonalWindowsUpdate
 import com.maxrave.simpmusic.server.bridge.MINI_WINDOW_BOUNDS
 import com.maxrave.simpmusic.server.bridge.SettingBlockedArtistDto
 import com.maxrave.simpmusic.server.bridge.SettingsAudio
@@ -180,6 +181,9 @@ private fun Route.rowRoutes(
     get("/ai-models") { call.respondJson(AiModelsDto(common.getAiModels().getOrDefault(emptyList()))) }
     post("/clear-history") { call.respondJson(SettingCountDto(jobs.clearHistory())) }
     post("/check-update") { call.respondJson(ReleaseCheckDto(latestRelease(dataStore, updates))) }
+    get("/personal-update") { call.respondJson(PersonalWindowsUpdate.status()) }
+    post("/personal-update/check") { call.respondJson(PersonalWindowsUpdate.check()) }
+    post("/personal-update/download") { call.respondJson(PersonalWindowsUpdate.download()) }
     postCommand("/backup") { jobs.backup() }
     postCommand("/restore") { jobs.restore(it.decodeBody<SettingValueDto>().value) }
     postCommand("/import") { jobs.startImport(it.decodeBody<ImportFileDto>()) }

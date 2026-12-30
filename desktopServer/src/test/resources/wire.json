@@ -4058,6 +4058,31 @@
             ".longestSessionLastPlay"
         ]
     },
+    "PersonalUpdateDto": {
+        "sample": {
+            "phase": "2026-12-25T10:00:00",
+            "currentVersion": "2026-12-25T10:00:00",
+            "availableVersion": "2026-12-25T10:00:00",
+            "downloaded": 1,
+            "total": 1,
+            "installerPath": "2026-12-25T10:00:00",
+            "error": "2026-12-25T10:00:00"
+        },
+        "optional": [
+            ".phase",
+            ".currentVersion",
+            ".availableVersion",
+            ".downloaded",
+            ".total",
+            ".installerPath",
+            ".error"
+        ],
+        "nullable": [
+            ".availableVersion",
+            ".installerPath",
+            ".error"
+        ]
+    },
     "PickedRowDto": {
         "sample": {
             "row": 1,
@@ -6880,6 +6905,20 @@
             "isComplete": true
         },
         "optional": [],
+        "nullable": []
+    },
+    "WindowsUpdateConfig": {
+        "sample": {
+            "origin": "2026-12-25T10:00:00",
+            "publicKey": "2026-12-25T10:00:00",
+            "publisher": "2026-12-25T10:00:00",
+            "signerSha256": "2026-12-25T10:00:00",
+            "currentVersion": "2026-12-25T10:00:00",
+            "tlsCa": "2026-12-25T10:00:00"
+        },
+        "optional": [
+            ".tlsCa"
+        ],
         "nullable": []
     },
     "WithdrawLyricsDto": {

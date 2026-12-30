@@ -295,6 +295,7 @@ import simpmusic.composeapp.generated.resources.lyrics_sources
 import simpmusic.composeapp.generated.resources.not_set
 import simpmusic.composeapp.generated.resources.about_us
 import simpmusic.composeapp.generated.resources.add_an_account
+import simpmusic.composeapp.generated.resources.ag_update_lan_subtitle
 import simpmusic.composeapp.generated.resources.ai
 import simpmusic.composeapp.generated.resources.ai_api_key
 import simpmusic.composeapp.generated.resources.back_to_list
@@ -3219,7 +3220,7 @@ fun SettingScreen(
                     }
                     SettingItem(
                         title = stringResource(Res.string.check_for_update),
-                        subtitle = if (getPlatform() == Platform.Android) "AG Player LAN" else checkForUpdateSubtitle,
+                        subtitle = if (getPlatform() == Platform.Android) stringResource(Res.string.ag_update_lan_subtitle) else checkForUpdateSubtitle,
                         onClick = {
                             if (getPlatform() == Platform.Android) {
                                 uriHandler.openUri("agplayer://check-for-updates")

@@ -36,11 +36,9 @@ Next: integrate platform-native updaters, MSIX .appinstaller endpoint, pinned ma
 
 ## Native Windows App Installer channel (candidate)
 
-Windows 11 can use the platform's App Installer service instead of a custom process
-that downloads and runs arbitrary executables. The descriptor requests an update
-check on launch and periodic background checks, without blocking activation or
-permitting downgrade. Windows decides actual check timing; this is not a promise
-of immediate background update when the laptop starts.
+Windows 11 delegates installation to App Installer. The app periodically
+checks signed metadata when background checks are enabled. The descriptor
+keeps installation user-initiated to avoid silent updates during playback.
 
 Before enabling this channel, complete AG Player application branding and runtime
 data isolation, build/verify a distinct signed x64 MSIX, and perform C:/D: install,

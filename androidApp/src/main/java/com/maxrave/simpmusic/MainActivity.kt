@@ -117,7 +117,6 @@ class MainActivity : AppCompatActivity() {
         syncLibraryIfDue()
         if (viewModel.shouldCheckForUpdate()) {
             PersonalUpdate.schedule(this)
-            PersonalUpdate.checkOnForeground(this)
         } else {
             PersonalUpdate.cancelSchedule(this)
         }
@@ -147,7 +146,7 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.dataString == "agplayer://check-for-updates") {
-            PersonalUpdate.checkOnForeground(this, requested = true)
+            PersonalUpdate.showUpdates(this)
             return
         }
         Logger.d("MainActivity", "onNewIntent: $intent")
@@ -175,7 +174,7 @@ class MainActivity : AppCompatActivity() {
         if (!isFirstActivity) viewModel.countAppOpen()
         VersionManager.initialize()
         if (intent?.dataString == "agplayer://check-for-updates") {
-            PersonalUpdate.checkOnForeground(this, requested = true)
+            PersonalUpdate.showUpdates(this)
         }
         if (viewModel.recreateActivity.value || viewModel.isServiceRunning) {
             viewModel.activityRecreateDone()

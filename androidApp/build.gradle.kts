@@ -16,6 +16,7 @@ plugins {
 val updateOrigin = providers.gradleProperty("agPlayerUpdateOrigin").orElse("").get()
 val updatePublicKey = providers.gradleProperty("agPlayerUpdatePublicKey").orElse("").get()
 val updateCa = providers.gradleProperty("agPlayerUpdateCa").orElse("").get()
+val personalVersionCode = providers.gradleProperty("agPlayerVersionCode")
 val personalSigningPin = providers.gradleProperty("agPlayerSigningCertSha256").orElse("").get().lowercase()
 require(updateOrigin.isEmpty() == updatePublicKey.isEmpty()) { "Provide both LAN update settings together." }
 require(updateOrigin.isEmpty() || Regex("https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?").matches(updateOrigin)) {
@@ -44,9 +45,11 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode =
-            libs.versions.version.code
-                .get()
-                .toInt()
+            personalVersionCode.orElse(libs.versions.version.code).get().toInt().also {
+                require(it in libs.versions.version.code.get().toInt()..2_100_000_000) {
+                    "AG Player version code must be at least the checked-in version code."
+                }
+            }
         versionName =
             libs.versions.version.name
                 .get()
