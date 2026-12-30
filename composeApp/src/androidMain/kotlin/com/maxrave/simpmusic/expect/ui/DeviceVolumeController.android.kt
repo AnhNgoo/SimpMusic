@@ -28,6 +28,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -45,6 +48,7 @@ private fun AudioManager.currentVolumeFraction(): Float {
 @Composable
 actual fun rememberDeviceVolumeController(): DeviceVolumeController? {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val audioManager =
         remember(context) {
             context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
@@ -54,10 +58,14 @@ actual fun rememberDeviceVolumeController(): DeviceVolumeController? {
     // so a write from `setVolumeFraction` is reflected immediately, without waiting on the poll.
     var fraction by remember(audioManager) { mutableFloatStateOf(audioManager.currentVolumeFraction()) }
 
-    LaunchedEffect(audioManager) {
-        while (true) {
-            delay(POLL_INTERVAL_MS)
+    // Based on Muzix 28e0407: suspend volume polling on ON_STOP to avoid background wakeups.
+    LaunchedEffect(audioManager, lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             fraction = audioManager.currentVolumeFraction()
+            while (true) {
+                delay(POLL_INTERVAL_MS)
+                fraction = audioManager.currentVolumeFraction()
+            }
         }
     }
 

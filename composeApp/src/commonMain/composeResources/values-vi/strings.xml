@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="previously_played_in_queue">Đã phát trước đó (%1$d)</string>
     <string name="top_result">Kết quả hàng đầu</string>
     <string name="ag_update_installing">Đang chuẩn bị bản cập nhật trong Windows…</string>
     <string name="ag_update_staged">Windows đã tiếp nhận bản cập nhật. Bản mới sẽ có hiệu lực trong lần mở AG Player tiếp theo.</string>
@@ -234,7 +235,7 @@
     <string name="log_in">Đăng nhập</string>
     <string name="log_in_to_YouTube">Đăng nhập vào YouTube</string>
     <string name="youtube_session_expired_title">Phiên đăng nhập YouTube đã hết hạn</string>
-    <string name="youtube_session_expired_message">SimpMusic không còn dùng được tài khoản YouTube của bạn. Thư viện, playlist và gợi ý cần bạn đăng nhập lại.</string>
+    <string name="youtube_session_expired_message">AG Player không còn dùng được tài khoản YouTube của bạn. Thư viện, playlist và gợi ý cần bạn đăng nhập lại.</string>
     <string name="youtube_session_expired_sign_in">Đăng nhập lại</string>
     <string name="log_in_to_get_personally_data">Đăng nhập để cá nhân hoá nguồn dữ liệu</string>
     <string name="login_success">Đăng nhập thành công</string>

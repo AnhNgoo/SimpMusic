@@ -151,6 +151,7 @@ class MainActivity : AppCompatActivity() {
         }
         Logger.d("MainActivity", "onNewIntent: $intent")
         if (dispatchVoiceSearch(this, intent)) return
+        if (dispatchPlaylistIntent(this, intent)) return
         viewModel.setIntent(
             GenericIntent(
                 action = intent.action,
@@ -183,7 +184,8 @@ class MainActivity : AppCompatActivity() {
             startMusicService()
         }
         Logger.d("MainActivity", "onCreate: ")
-        val voiceSearchHandled = savedInstanceState == null && dispatchVoiceSearch(this, intent)
+        val voiceSearchHandled =
+            savedInstanceState == null && (dispatchVoiceSearch(this, intent) || dispatchPlaylistIntent(this, intent))
         val data =
             if (voiceSearchHandled) {
                 null

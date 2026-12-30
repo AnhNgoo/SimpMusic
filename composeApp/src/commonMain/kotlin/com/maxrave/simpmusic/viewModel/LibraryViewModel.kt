@@ -74,6 +74,7 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.youtube_session_expired_title
 import simpmusic.composeapp.generated.resources.added_local_playlist
 import simpmusic.composeapp.generated.resources.wrapped_recap_month
 import simpmusic.composeapp.generated.resources.wrapped_recap_month_year
@@ -265,7 +266,16 @@ class LibraryViewModel(
         _youTubeMixForYou.value = LocalResource.Loading()
         viewModelScope.launch {
             playlistRepository.getMixedForYou().collect { res ->
-                if (res is Resource.Error) makeToast(res.message)
+                if (res is Resource.Error) {
+                    val raw = res.message.orEmpty()
+                    val friendly =
+                        if (raw.contains("401") || raw.contains("UNAUTHENTICATED", ignoreCase = true) || raw.contains("signed in", ignoreCase = true)) {
+                            getString(Res.string.youtube_session_expired_title)
+                        } else {
+                            raw
+                        }
+                    makeToast(friendly)
+                }
                 _youTubeMixForYou.value = LocalResource.Success(res.data ?: emptyList())
             }
         }

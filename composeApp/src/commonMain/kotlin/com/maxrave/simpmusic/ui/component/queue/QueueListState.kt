@@ -42,6 +42,13 @@ internal class QueueListState(val scroll: LazyListState) {
     var isDragging by mutableStateOf(false)
         internal set
 
+    /** Whether previously played tracks above the current song are expanded. */
+    var showPrevious by mutableStateOf(false)
+
+    fun togglePrevious() {
+        showPrevious = !showPrevious
+    }
+
     fun edit() {
         editing = true
     }
@@ -72,5 +79,11 @@ internal fun rememberQueueListState(): QueueListState {
 
 internal fun QueueData.Data.upcomingAt(fallbackIndex: Int): List<Track> =
     if (playingIndex >= 0) upcoming else listTracks.drop(fallbackIndex + 1)
+
+/** Tracks played earlier in this queue session (before the current song), kept collapsible above upcoming. */
+internal fun QueueData.Data.previousAt(fallbackIndex: Int): List<Track> {
+    val index = if (playingIndex >= 0) playingIndex else fallbackIndex
+    return if (index > 0) listTracks.take(index.coerceAtMost(listTracks.size)) else emptyList()
+}
 
 internal fun Track.isRecommendedQueueRow(): Boolean = queueSource == QueueSource.RECOMMENDED

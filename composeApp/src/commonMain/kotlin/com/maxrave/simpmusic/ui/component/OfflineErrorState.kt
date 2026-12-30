@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -134,7 +135,7 @@ fun OfflineErrorState(
             ) {
                 Text(
                     text = stringResource(if (offlineOnly) Res.string.listen_to_downloaded else Res.string.retry),
-                    color = MaterialTheme.colorScheme.background,
+                    color = LocalContentColor.current,
                 )
             }
             Spacer(modifier = Modifier.height(4.dp))

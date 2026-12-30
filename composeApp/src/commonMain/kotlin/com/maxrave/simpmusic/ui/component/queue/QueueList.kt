@@ -108,6 +108,7 @@ import simpmusic.composeapp.generated.resources.edit
 import simpmusic.composeapp.generated.resources.edit_queue
 import simpmusic.composeapp.generated.resources.move_up
 import simpmusic.composeapp.generated.resources.next_recommended
+import simpmusic.composeapp.generated.resources.previously_played_in_queue
 import simpmusic.composeapp.generated.resources.remove_from_queue_selection
 import simpmusic.composeapp.generated.resources.reshuffle
 import simpmusic.composeapp.generated.resources.songs_removed
@@ -130,6 +131,7 @@ internal fun QueueList(
     val data = queue?.data
     val playingIndex = data?.playingIndex ?: -1
     val current = if (playingIndex >= 0) playingIndex else fallbackIndex
+    val previous = remember(data?.listTracks, current, playingIndex) { data?.previousAt(fallbackIndex).orEmpty() }
     val upcoming = remember(data?.listTracks, current, playingIndex) { data?.upcomingAt(fallbackIndex).orEmpty() }
     val rowIds = remember(upcoming) { upcoming.map(Track::rowId) }
     val divider = remember(upcoming) { upcoming.indexOfFirst(Track::isRecommendedQueueRow) }
@@ -181,6 +183,52 @@ internal fun QueueList(
                 ),
                 modifier = Modifier.fillMaxSize(),
             ) {
+                if (previous.isNotEmpty() && !state.editing) {
+                    item(key = "queue_previous_header") {
+                        TextButton(
+                            onClick = state::togglePrevious,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.previously_played_in_queue, previous.size),
+                                    style = typo().bodySmall,
+                                    color = text.copy(alpha = 0.78f),
+                                )
+                                Text(
+                                    text = if (state.showPrevious) "▲" else "▼",
+                                    style = typo().bodySmall,
+                                    color = text.copy(alpha = 0.6f),
+                                )
+                            }
+                        }
+                    }
+                    if (state.showPrevious) {
+                        itemsIndexed(
+                            previous,
+                            key = { index, track -> "prev_${track.rowId}_${track.videoId}_$index" },
+                        ) { index, track ->
+                            SongFullWidthItems(
+                                track = track,
+                                isPlaying = false,
+                                onClickListener = { handler.playFromQueue(track, index) },
+                                onMoreClickListener = { onMore(track) },
+                                forceDark = forceDark,
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                        item(key = "queue_previous_divider") {
+                            HorizontalDivider(
+                                color = if (forceDark) text.copy(alpha = 0.18f) else MaterialTheme.colorScheme.outlineVariant,
+                                modifier = Modifier.padding(vertical = 4.dp),
+                            )
+                        }
+                    }
+                }
                 if (divider >= 0) {
                     itemsIndexed(
                         upcoming.subList(0, divider),
