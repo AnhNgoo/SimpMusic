@@ -3,7 +3,7 @@
 
 **Goal:** installable signed Android and Windows personal builds with LAN updating and reliable playback.
 **Architecture:** isolated integration/stable branches, pinned core, WSL release server, native package installers.
-**Tech Stack:** KMP, Gradle, JDK 21, Android SDK, Conveyor, Python, WSL systemd.
+**Tech Stack:** KMP, Gradle, JDK 21, Android SDK, Rust/GPUI, Kotlin desktopServer, Windows SDK, Python, WSL systemd.
 **Spec:** docs/superpowers/specs/2026-12-29-personal-build-design.md
 
 ## Global Constraints
@@ -56,3 +56,9 @@ Integration commit 5955b9f7e8d39bb8b8d6b7d3bff6b866eebe2df3 contains P0 patches.
 - Keep the P0 MediaSession path and phone intent translation. Record callback, Android Auto after selecting the app, and cold app routing by name in Gemini as three separate tests. ADB intent injection covers only the first path. A car test remains pending until a real head unit is available.
 - Candidate PRs #2283, #3030, #3059, #3076, #3164, #3050, #3081, #2927 and #2922 are open and held out of the first candidate. Resume review against the current shared and Rust Desktop pipelines before integrating any of them.
 - Build and QA evidence is in `build/ag-player-logs` and `release/RELEASE_REPORT.md`. Windows AppX installation requires the independently verified public certificate in the machine Trusted People store. Keep both promotion and LAN publication on hold until the relevant gates pass.
+
+## Signed candidate handoff
+
+The source used to build the two local installers is app `711e700081a7dd17e1caf10bc1a27ca25897728e` and core `f212ca4f9bb9a51ddda815dba7ac699b9a1a8f44`. The core commit is also available in the separate local `AG-Player-core` checkout on `personal/release-candidate`. The remote integration and contribution refs are preserved.
+
+Android `2.9.0` (`66`) and Windows `2.9.0.1` x64 are signed in `E:\Github_Repo\AG-Player\release`. The directory contains `SHA256SUMS`, the public Windows signing certificate and the candidate QA report. Both the release Gradle invocation and the subsequent five-module test invocation succeeded. For Windows, MakeAppx unpack and the signed package's native dependency smoke passed. AppX deployment needs the local administrator to trust the named signer. Android installed alongside SimpMusic on an AVD, started its main activity, and accepted an in-place replacement at the same version. A higher-version upgrade, real LAN service and host-specific voice routing remain open.
