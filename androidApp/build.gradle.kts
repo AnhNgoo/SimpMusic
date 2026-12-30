@@ -16,9 +16,15 @@ plugins {
 val updateOrigin = providers.gradleProperty("agPlayerUpdateOrigin").orElse("").get()
 val updatePublicKey = providers.gradleProperty("agPlayerUpdatePublicKey").orElse("").get()
 val updateCa = providers.gradleProperty("agPlayerUpdateCa").orElse("").get()
+val updateDiscovery = providers.gradleProperty("agPlayerUpdateDiscovery").orElse("false").get().toBooleanStrict()
 val personalVersionCode = providers.gradleProperty("agPlayerVersionCode")
 val personalSigningPin = providers.gradleProperty("agPlayerSigningCertSha256").orElse("").get().lowercase()
-require(updateOrigin.isEmpty() == updatePublicKey.isEmpty()) { "Provide both LAN update settings together." }
+require((updateOrigin.isNotBlank() || updateDiscovery) == updatePublicKey.isNotBlank()) {
+    "Provide a manifest key and enable discovery or specify an HTTPS origin."
+}
+require(!updateDiscovery || (updateCa.isNotBlank() && personalSigningPin.isNotBlank())) {
+    "LAN discovery requires the pinned TLS CA and AG Player Android signing certificate."
+}
 require(updateOrigin.isEmpty() || Regex("https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?").matches(updateOrigin)) {
     "AG Player updates require a fixed HTTPS origin without a path."
 }
@@ -41,6 +47,7 @@ android {
         buildConfigField("String", "AG_UPDATE_ORIGIN", "\"$updateOrigin\"")
         buildConfigField("String", "AG_UPDATE_PUBLIC_KEY", "\"$updatePublicKey\"")
         buildConfigField("String", "AG_UPDATE_CA", "\"$updateCa\"")
+        buildConfigField("boolean", "AG_UPDATE_DISCOVERY", updateDiscovery.toString())
         buildConfigField("String", "AG_PERSONAL_SIGNER", "\"$personalSigningPin\"")
         minSdk = 26
         targetSdk = 36
@@ -194,6 +201,7 @@ dependencies {
     implementation(libs.legacy.support.v4)
     // Coroutines
     implementation(libs.coroutines.android)
+    implementation(libs.okhttp3.okhttp)
 
     // Glance
     implementation(libs.glance)

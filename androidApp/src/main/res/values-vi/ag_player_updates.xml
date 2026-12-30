@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="ag_update_later">Để sau</string>
+    <string name="ag_update_downloading_build">Đang tải bản dựng %1$d… %2$d%%</string>
+    <string name="ag_update_waiting_playback">Bản cập nhật đã sẵn sàng. Khi AG Player đang mở, việc cài đặt sẽ tiếp tục sau khi dừng phát nhạc. Bạn cũng có thể cài ngay.</string>
+    <string name="ag_update_installing">Đang cài bản cập nhật… Android có thể yêu cầu bạn xác nhận.</string>
     <string name="ag_update_title">Cập nhật AG Player</string>
     <string name="ag_update_confirm">Xác nhận cập nhật AG Player</string>
     <string name="ag_update_unconfigured">Bản này chưa được cấu hình cập nhật qua mạng nội bộ.</string>
@@ -13,7 +17,7 @@
     <string name="ag_update_check_failed">Không kiểm tra được cập nhật. Hãy kiểm tra kết nối tới máy chủ trong mạng nội bộ rồi thử lại.</string>
     <string name="ag_update_timeout">Hết thời gian chờ máy chủ cập nhật. Hãy kiểm tra kết nối LAN rồi thử lại.</string>
     <string name="ag_update_retry">Thử lại</string>
-    <string name="ag_update_permission">Trong cài đặt Android, hãy cho phép cài ứng dụng từ AG Player. Sau đó quay lại AG Player và chọn Cập nhật lần nữa.</string>
+    <string name="ag_update_permission">Trong cài đặt Android, hãy cho phép cài ứng dụng từ AG Player rồi quay lại đây. Bản cập nhật đã tải sẽ tự tiếp tục cài khi nhạc được tạm dừng.</string>
     <string name="ag_update_open_settings">Mở cài đặt Android</string>
     <string name="ag_update_downloading">Đang tải xuống… %1$d%%</string>
     <string name="ag_update_verifying">Đang xác minh bản tải xuống…</string>

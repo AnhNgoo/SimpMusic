@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="ag_update_later">Later</string>
+    <string name="ag_update_downloading_build">Downloading build %1$d… %2$d%%</string>
+    <string name="ag_update_waiting_playback">The update is ready. Installation will continue after playback stops while AG Player is open. You can also install it now.</string>
+    <string name="ag_update_installing">Installing the update… Android may ask you to confirm.</string>
     <string name="ag_update_title">AG Player updates</string>
     <string name="ag_update_confirm">Confirm the AG Player update</string>
     <string name="ag_update_unconfigured">LAN updates are unavailable in this build.</string>
@@ -13,7 +17,7 @@
     <string name="ag_update_check_failed">Couldn’t check for updates. Check your connection to the LAN update server and try again.</string>
     <string name="ag_update_timeout">The update server timed out. Check your LAN connection and try again.</string>
     <string name="ag_update_retry">Retry</string>
-    <string name="ag_update_permission">Allow installation from AG Player in Android settings. Then return to AG Player and choose Update again.</string>
+    <string name="ag_update_permission">Allow installation from AG Player in Android settings, then return here. The downloaded update will continue automatically when playback is paused.</string>
     <string name="ag_update_open_settings">Open Android settings</string>
     <string name="ag_update_downloading">Downloading… %1$d%%</string>
     <string name="ag_update_verifying">Verifying the download…</string>

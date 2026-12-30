@@ -33,6 +33,22 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class PersonalWindowsUpdateTest {
+    @Test
+    fun installationRequiresAReadyVerifiedRelease() {
+        val before = PersonalWindowsUpdate.status()
+        val after = PersonalWindowsUpdate.install()
+        assertEquals(before, after)
+    }
+
+    @Test
+    fun quietInstallationIsDeferredAndScopedToCurrentInstalledPackage() {
+        org.junit.Assert.assertTrue(WINDOWS_DEFERRED_INSTALL_SCRIPT.contains("-DeferRegistrationWhenPackagesAreInUse"))
+        org.junit.Assert.assertTrue(WINDOWS_DEFERRED_INSTALL_SCRIPT.contains("AG_PLAYER_COMPANION"))
+        org.junit.Assert.assertTrue(WINDOWS_DEFERRED_INSTALL_SCRIPT.contains("AG_PLAYER_CURRENT_VERSION"))
+        org.junit.Assert.assertFalse(WINDOWS_DEFERRED_INSTALL_SCRIPT.contains("-Force"))
+        org.junit.Assert.assertFalse(WINDOWS_DEFERRED_INSTALL_SCRIPT.contains("-AllUsers"))
+        org.junit.Assert.assertFalse(WINDOWS_DEFERRED_INSTALL_SCRIPT.contains("RunAs"))
+    }
     private val keys = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
     private val config = WindowsUpdateConfig(
         origin = "https://ag-player.test:8443",

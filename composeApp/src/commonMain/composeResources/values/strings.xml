@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="ag_update_installing">Preparing the update in Windows…</string>
+    <string name="ag_update_staged">Windows accepted the update. It will take effect the next time you open AG Player.</string>
+    <string name="ag_update_install_fallback">Windows could not prepare the update automatically. Open App Installer to continue.</string>
+    <string name="ag_update_automatic_description">Checks for signed updates and downloads them automatically. Installation starts when playback is paused, with Windows confirmation if required.</string>
+    <string name="ag_update_waiting_idle">The update is verified. Installation will open when playback is paused and AG Player is visible.</string>
     <string name="ag_update_lan_subtitle">From your AG Player update server</string>
     <string name="Song_and_artist_name">Song • %1$s</string>
     <string name="playlist_and_author">Playlist • %1$s</string>

@@ -17,80 +17,158 @@
  * hosting service or app store.
  */
 
-//! The personal Windows channel. Installation always requires an explicit action.
-use super::{action, gone};
+//! Verified personal updates in a nonmodal panel, with installation deferred until playback is idle.
+use super::{Host, gone};
 use crate::{
     api::{self, services::PersonalUpdate as State},
-    components::dialog::AlertDialog,
+    components::{
+        button::{Button, ButtonKind},
+        floating,
+        progress::Progress,
+        surface::Surface,
+        text::Text,
+    },
     t,
+    theme::typography::Role,
     ui::session,
 };
-use gpui_kit::*;
-use std::{path::Path, time::Duration};
+use gpui_kit::{prelude::FluentBuilder as _, *};
+use std::{collections::HashSet, path::Path, time::Duration};
+
+#[derive(Default)]
+pub(super) struct AutomaticOffers(HashSet<String>);
+
+impl AutomaticOffers {
+    pub(super) fn take(
+        &mut self,
+        state: &State,
+        enabled: bool,
+        visible: bool,
+        occupied: bool,
+    ) -> bool {
+        if !enabled
+            || !visible
+            || occupied
+            || !matches!(state.phase.as_str(), "available" | "ready")
+        {
+            return false;
+        }
+        state
+            .available_version
+            .as_ref()
+            .is_some_and(|version| self.0.insert(version.clone()))
+    }
+}
+
+pub(super) fn idle(cx: &App) -> bool {
+    cx.try_global::<session::Session>().is_some_and(|session| {
+        session
+            .playing
+            .read(cx)
+            .player
+            .as_ref()
+            .is_none_or(|player| !player.is_playing)
+    })
+}
+
+pub(super) fn watch(cx: &mut Context<Host>) -> Task<()> {
+    cx.spawn(async move |host, cx| {
+        loop {
+            let Some(client) = cx.update(|cx| session::client(cx)) else {
+                cx.background_executor().timer(Duration::from_secs(2)).await;
+                continue;
+            };
+            let status = api::services::personal_update(&client).await;
+            if let Ok(state) = status
+                && matches!(state.phase.as_str(), "available" | "ready")
+                && let Ok(settings) = api::settings::read(&client, None).await
+            {
+                let _ = host.update(cx, |host, cx| {
+                    let occupied = !host.open.is_empty()
+                        || host.raised.any()
+                        || host.logins.from_name.is_some();
+                    if host.personal_offers.take(
+                        &state,
+                        settings.on(crate::models::settings::keys::AUTO_CHECK_FOR_UPDATES),
+                        crate::platform::is_on_screen(cx),
+                        occupied,
+                    ) {
+                        let view = cx.new(|cx| PersonalUpdate::offered(state, cx));
+                        host.personal_panel = Some(view.entity_id());
+                        host.open.push(view.into());
+                        cx.notify();
+                    }
+                });
+            }
+            if cx.update(|cx| session::is_over(cx)) {
+                return;
+            }
+            cx.background_executor().timer(Duration::from_secs(5)).await;
+        }
+    })
+}
 
 pub(super) struct PersonalUpdate {
-    open: bool,
     state: State,
     task: Option<Task<()>>,
+    handed_off: bool,
 }
 
 impl PersonalUpdate {
     pub(super) fn new(cx: &mut Context<Self>) -> Self {
         let mut dialog = Self {
-            open: true,
             state: State::default(),
             task: None,
+            handed_off: false,
         };
-        dialog.request(false, cx);
+        dialog.request(cx);
+        dialog
+    }
+
+    pub(super) fn offered(state: State, cx: &mut Context<Self>) -> Self {
+        let mut dialog = Self {
+            state,
+            task: None,
+            handed_off: false,
+        };
+        if let Some(client) = session::client(cx) {
+            dialog.follow_request(api::services::personal_update(&client), cx);
+        }
         dialog
     }
 
     fn close(&mut self, cx: &mut Context<Self>) {
-        if self.state.busy() {
-            self.cancel(cx);
+        if self.state.busy()
+            && let Some(client) = session::client(cx)
+        {
+            cx.spawn(async move |_, _| {
+                let _ = api::services::cancel_personal_update(&client).await;
+            })
+            .detach();
         }
-        self.open = false;
         self.task = None;
         cx.notify();
+        gone(cx.entity_id(), cx);
     }
 
-    fn cancel(&mut self, cx: &mut Context<Self>) {
-        let Some(client) = session::client(cx) else {
-            return;
-        };
-        self.task = Some(cx.spawn(async move |this, cx| {
-            let answer = api::services::cancel_personal_update(&client).await;
-            let _ = this.update(cx, |this, cx| {
-                if let Ok(state) = answer {
-                    this.state = state;
-                } else {
-                    this.state.phase = "cancelled".into();
-                }
-                cx.notify();
-            });
-        }));
-        cx.notify();
-    }
-
-    fn request(&mut self, download: bool, cx: &mut Context<Self>) {
+    fn request(&mut self, cx: &mut Context<Self>) {
         let Some(client) = session::client(cx) else {
             self.state.phase = "error".into();
             self.state.error = Some("network_error".into());
             cx.notify();
             return;
         };
-        self.state.phase = if download { "downloading" } else { "checking" }.into();
+        self.state.phase = "checking".into();
         self.state.error = None;
-        let request = if download {
-            api::services::download_personal_update(&client)
-        } else {
-            api::services::check_personal_update(&client)
-        };
+        let request = api::services::check_personal_update(&client);
+        self.follow_request(request, cx);
+    }
+
+    fn follow_request(&mut self, request: api::Request<State>, cx: &mut Context<Self>) {
         self.task = Some(cx.spawn(async move |this, cx| {
             let mut answer = request.await;
             loop {
-                let busy = answer.as_ref().is_ok_and(State::busy);
-                if this
+                let action = this
                     .update(cx, |this, cx| {
                         match answer {
                             Ok(state) => this.state = state,
@@ -99,16 +177,61 @@ impl PersonalUpdate {
                                 this.state.error = Some("network_error".into());
                             }
                         }
+                        if matches!(this.state.phase.as_str(), "available" | "ready")
+                            && let Some(version) = &this.state.available_version
+                        {
+                            super::host(cx).update(cx, |host, _| {
+                                host.personal_offers.0.insert(version.clone());
+                            });
+                        }
+                        let action = match this.state.phase.as_str() {
+                            "available" => 1,
+                            "ready" if !this.handed_off && this.state.error.is_none() => {
+                                if crate::platform::is_on_screen(cx) && idle(cx) {
+                                    if this.state.installer_path.is_some() {
+                                        this.handed_off = true;
+                                        2
+                                    } else {
+                                        0
+                                    }
+                                } else {
+                                    0
+                                }
+                            }
+                            _ => 0,
+                        };
+                        let keep_waiting =
+                            this.state.busy() || (this.state.phase == "ready" && !this.handed_off);
                         cx.notify();
+                        (action, keep_waiting)
                     })
-                    .is_err()
-                    || !busy
-                {
+                    .ok();
+                let Some((action, waiting)) = action else {
+                    break;
+                };
+                if action == 1 {
+                    let Some(client) = cx.update(|cx| session::client(cx)) else {
+                        break;
+                    };
+                    answer = api::services::download_personal_update(&client).await;
+                    continue;
+                }
+                if action == 2 {
+                    let Some(client) = cx.update(|cx| session::client(cx)) else {
+                        break;
+                    };
+                    answer = api::services::install_personal_update(&client).await;
+                    continue;
+                }
+                if !waiting {
                     break;
                 }
                 cx.background_executor()
                     .timer(Duration::from_millis(300))
                     .await;
+                let Some(client) = cx.update(|cx| session::client(cx)) else {
+                    break;
+                };
                 answer = api::services::personal_update(&client).await;
             }
         }));
@@ -137,7 +260,12 @@ impl PersonalUpdate {
             )
             .replace("%%", "%"),
             "verifying" => t!(ag_update_verifying).into(),
-            "ready" => t!(ag_update_ready).into(),
+            "ready" if self.state.error.as_deref() == Some("install_failed") => {
+                t!(ag_update_install_fallback).into()
+            }
+            "ready" => t!(ag_update_waiting_idle).into(),
+            "installing" => t!(ag_update_installing).into(),
+            "staged" => t!(ag_update_staged).into(),
             "installer_opened" => t!(ag_update_installer_opened).into(),
             "cancelled" => t!(ag_update_cancelled).into(),
             _ => match self.state.error.as_deref() {
@@ -153,49 +281,94 @@ impl PersonalUpdate {
 }
 
 impl Render for PersonalUpdate {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let (me, id) = (cx.weak_entity(), cx.entity_id());
-        let act = |act: fn(&mut Self, &mut Context<Self>)| {
-            let me = me.clone();
-            move |_: &mut Window, cx: &mut App| {
-                let _ = me.update(cx, act);
-            }
-        };
-        let mut dialog = AlertDialog::new("personal-windows-update", t!(ag_update_title))
-            .open(self.open)
-            .text(self.message())
-            .on_dismiss(act(Self::close))
-            .on_closed(move |_, cx| gone(id, cx));
-        if self.state.busy() {
-            dialog = dialog.action(action(t!(cancel), cx, act(Self::cancel)));
-        } else {
-            dialog = dialog.action(action(t!(ok), cx, act(Self::close)));
-            dialog = match self.state.phase.as_str() {
-                "available" => dialog.action(action(
-                    t!(download),
-                    cx,
-                    act(|this, cx| this.request(true, cx)),
-                )),
-                "ready" | "installer_opened" if self.state.installer_path.is_some() => dialog
-                    .action(action(
-                        t!(ag_update_open_installer),
-                        cx,
-                        act(|this, cx| {
-                            if let Some(path) = &this.state.installer_path {
-                                cx.open_with_system(Path::new(path));
-                                this.state.phase = "installer_opened".into();
-                                cx.notify();
-                            }
-                        }),
-                    )),
-                _ => dialog.action(action(
-                    t!(ag_update_retry),
-                    cx,
-                    act(|this, cx| this.request(false, cx)),
-                )),
-            };
-        }
-        dialog
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let me = cx.weak_entity();
+        let message = self.message();
+        let phase = self.state.phase.clone();
+        let busy = self.state.busy();
+        let progress = percent(self.state.downloaded, self.state.total) as f32 / 100.;
+        let retry = matches!(phase.as_str(), "cancelled" | "error");
+        let open_installer = (phase == "installer_opened"
+            || (phase == "ready" && self.state.error.as_deref() == Some("install_failed")))
+            && self.state.installer_path.is_some();
+        let close = me.clone();
+        let try_again = me.clone();
+        let install = me.clone();
+        let width = (f32::from(window.viewport_size().width) - 32.).clamp(240., 440.);
+        let left = (f32::from(window.viewport_size().width) - width - 16.).max(0.);
+        floating(
+            div()
+                .absolute()
+                .left(px(left))
+                .top(px(64.))
+                .occlude()
+                .child(
+                    Surface::new().radius(24.).elevation(3.).child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_4()
+                            .p_6()
+                            .w(px(width))
+                            .child(Text::new(t!(ag_update_title)).role(Role::TitleLarge))
+                            .child(Text::new(message.clone()))
+                            .when(busy, |view| {
+                                view.child(if phase == "downloading" {
+                                    Progress::linear("update-progress", t!(ag_update_title))
+                                        .progress(progress)
+                                } else {
+                                    Progress::linear("update-progress", t!(ag_update_title))
+                                })
+                            })
+                            .child(
+                                div()
+                                    .flex()
+                                    .justify_end()
+                                    .gap_2()
+                                    .child(
+                                        Button::new(
+                                            "update-close",
+                                            if busy { t!(cancel) } else { t!(ok) },
+                                        )
+                                        .kind(ButtonKind::Text)
+                                        .on_click(
+                                            move |_, _, cx| {
+                                                let _ = close.update(cx, Self::close);
+                                            },
+                                        ),
+                                    )
+                                    .when(retry, |view| {
+                                        view.child(
+                                            Button::new("update-retry", t!(ag_update_retry))
+                                                .on_click(move |_, _, cx| {
+                                                    let _ = try_again.update(cx, Self::request);
+                                                }),
+                                        )
+                                    })
+                                    .when(open_installer, |view| {
+                                        view.child(
+                                            Button::new(
+                                                "update-installer",
+                                                t!(ag_update_open_installer),
+                                            )
+                                            .on_click(
+                                                move |_, _, cx| {
+                                                    let _ = install.update(cx, |this, cx| {
+                                                        if let Some(path) =
+                                                            &this.state.installer_path
+                                                        {
+                                                            cx.open_with_system(Path::new(path));
+                                                        }
+                                                    });
+                                                },
+                                            ),
+                                        )
+                                    }),
+                            ),
+                    ),
+                ),
+            100,
+        )
     }
 }
 
@@ -209,10 +382,35 @@ fn percent(downloaded: i64, total: i64) -> i64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{State, percent};
+    use super::{AutomaticOffers, State, percent};
+    #[test]
+    fn automatic_panel_waits_for_foreground_and_offers_each_release_once() {
+        let mut offers = AutomaticOffers::default();
+        let release = State {
+            phase: "available".into(),
+            available_version: Some("2.9.0.8".into()),
+            ..State::default()
+        };
+        assert!(!offers.take(&release, false, true, false));
+        assert!(!offers.take(&release, true, false, false));
+        assert!(!offers.take(&release, true, true, true));
+        assert!(offers.take(&release, true, true, false));
+        assert!(!offers.take(&release, true, true, false));
+        let newer = State {
+            available_version: Some("2.9.0.9".into()),
+            ..release
+        };
+        assert!(offers.take(&newer, true, true, false));
+        let error = State {
+            phase: "error".into(),
+            available_version: Some("2.9.0.10".into()),
+            ..State::default()
+        };
+        assert!(!offers.take(&error, true, true, false));
+    }
     #[test]
     fn only_active_transfers_are_busy_and_progress_is_bounded() {
-        for phase in ["checking", "downloading", "verifying"] {
+        for phase in ["checking", "downloading", "verifying", "installing"] {
             assert!(
                 State {
                     phase: phase.into(),
@@ -229,6 +427,7 @@ mod tests {
             "ready",
             "installer_opened",
             "current",
+            "staged",
         ] {
             assert!(
                 !State {

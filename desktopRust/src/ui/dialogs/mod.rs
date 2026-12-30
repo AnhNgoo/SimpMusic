@@ -55,7 +55,16 @@ pub fn library_sync(_: &mut Window, cx: &mut App) {
 }
 
 pub fn personal_update(cx: &mut App) {
-    show(cx, personal_update::PersonalUpdate::new);
+    let host = host(cx);
+    if host.read(cx).personal_panel.is_some() {
+        return;
+    }
+    let view = cx.new(personal_update::PersonalUpdate::new);
+    host.update(cx, |host, cx| {
+        host.personal_panel = Some(view.entity_id());
+        host.open.push(view.into());
+        cx.notify();
+    });
 }
 /// Offers the release when it is newer than this build.
 pub fn update(release: Release, cx: &mut App) {
@@ -72,6 +81,10 @@ impl Global for Installed {}
 pub(crate) fn install(cx: &mut App) -> Entity<Host> {
     let host = cx.new(|_| Host::default());
     cx.set_global(Installed(host.clone()));
+    #[cfg(windows)]
+    host.update(cx, |host, cx| {
+        host.personal_watch = Some(personal_update::watch(cx));
+    });
     host
 }
 
@@ -91,6 +104,9 @@ fn show<V: Render>(cx: &mut App, build: fn(&mut Context<V>) -> V) {
 fn gone(id: EntityId, cx: &mut App) {
     host(cx).update(cx, |host, cx| {
         host.open.retain(|view| view.entity_id() != id);
+        if host.personal_panel == Some(id) {
+            host.personal_panel = None;
+        }
         cx.notify();
     });
 }
@@ -102,6 +118,9 @@ pub(crate) struct Host {
     library_sync: LibrarySync,
     logins: PendingLogins,
     raised: Raised,
+    personal_panel: Option<EntityId>,
+    personal_offers: personal_update::AutomaticOffers,
+    personal_watch: Option<Task<()>>,
 }
 
 impl Host {

@@ -170,12 +170,44 @@ internal object PersonalWindowsUpdate {
 
     @Synchronized
     fun cancel(): PersonalUpdateDto {
+        if (state.phase == "installing") return state
         val job = activeJob
         if (job != null && job.isActive) {
             job.cancel()
             activeJob = null
             working = false
             state = state.copy(phase = "cancelled", error = null)
+        }
+        return state
+    }
+
+    @Synchronized
+    fun install(): PersonalUpdateDto {
+        if (working || state.phase != "ready") return state
+        val config = checkedConfig ?: return state
+        val release = offered ?: return state
+        val candidate = state.installerPath?.let(Path::of) ?: return state
+        working = true
+        state = state.copy(phase = "installing", error = null)
+        activeJob = scope.launch {
+            try {
+                verifyWindowsArtifact(candidate, release)
+                verifyMsixIdentity(candidate, config, release)
+                verifyMsixSigner(candidate, config)
+                val companion = Path.of(PersonalWindowsUpdate::class.java.protectionDomain.codeSource.location.toURI())
+                stageWindowsUpdate(candidate, companion, config, release)
+                state = state.copy(phase = "staged")
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                // The verified local package remains available for the standard App Installer fallback.
+                state = state.copy(phase = "ready", error = "install_failed")
+            } finally {
+                synchronized(this@PersonalWindowsUpdate) {
+                    working = false
+                    activeJob = null
+                }
+            }
         }
         return state
     }
@@ -352,6 +384,42 @@ internal object PersonalWindowsUpdate {
         } finally {
             connection.disconnect()
         }
+    }
+}
+
+internal val WINDOWS_DEFERRED_INSTALL_SCRIPT = """
+    ${'$'}ErrorActionPreference='Stop'
+    ${'$'}ProgressPreference='SilentlyContinue'
+    ${'$'}packages=@(Get-AppxPackage -Name AgPlayer | Where-Object {
+      ${'$'}_.Publisher -eq 'CN=AG Player' -and ${'$'}_.PackageFamilyName -eq 'AgPlayer_1n33vm7x64c2y'
+    })
+    if (${'$'}packages.Count -ne 1) { throw 'AG Player package is not registered for this user' }
+    ${'$'}package=${'$'}packages[0]
+    if (${'$'}package.Version.ToString() -ne ${'$'}env:AG_PLAYER_CURRENT_VERSION) { throw 'Installed version changed' }
+    if ([Version]${'$'}env:AG_PLAYER_TARGET_VERSION -le [Version]${'$'}package.Version) { throw 'Update must be newer' }
+    ${'$'}root=[IO.Path]::GetFullPath(${'$'}package.InstallLocation).TrimEnd('\')+'\'
+    ${'$'}companion=[IO.Path]::GetFullPath(${'$'}env:AG_PLAYER_COMPANION)
+    if (!${'$'}companion.StartsWith(${'$'}root,[StringComparison]::OrdinalIgnoreCase)) { throw 'Updater is outside the installed package' }
+    Add-AppxPackage -Path ${'$'}env:AG_PLAYER_MSIX -DeferRegistrationWhenPackagesAreInUse -ErrorAction Stop | Out-Null
+    'staged'
+""".trimIndent()
+
+internal fun stageWindowsUpdate(path: Path, companion: Path, config: WindowsUpdateConfig, release: VerifiedWindowsRelease) {
+    require(System.getProperty("os.name").startsWith("Windows"))
+    val command = Path.of(System.getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+    val process = ProcessBuilder(command.toString(), "-NoProfile", "-NonInteractive", "-Command", WINDOWS_DEFERRED_INSTALL_SCRIPT).apply {
+        environment()["AG_PLAYER_MSIX"] = path.toAbsolutePath().toString()
+        environment()["AG_PLAYER_COMPANION"] = companion.toAbsolutePath().toString()
+        environment()["AG_PLAYER_CURRENT_VERSION"] = config.currentVersion
+        environment()["AG_PLAYER_TARGET_VERSION"] = release.version
+        redirectErrorStream(true)
+    }.start()
+    try {
+        require(process.waitFor(120, TimeUnit.SECONDS))
+        val output = process.inputStream.use { it.readNBytes(16385) }
+        require(process.exitValue() == 0 && output.size <= 16384 && output.decodeToString().trim() == "staged")
+    } finally {
+        if (process.isAlive) process.destroyForcibly()
     }
 }
 

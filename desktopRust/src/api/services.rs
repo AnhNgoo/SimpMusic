@@ -140,7 +140,7 @@ impl PersonalUpdate {
     pub fn busy(&self) -> bool {
         matches!(
             self.phase.as_str(),
-            "checking" | "downloading" | "verifying"
+            "checking" | "downloading" | "verifying" | "installing"
         )
     }
 }
@@ -159,4 +159,8 @@ pub fn download_personal_update(client: &Client) -> Request<PersonalUpdate> {
 
 pub fn cancel_personal_update(client: &Client) -> Request<PersonalUpdate> {
     client.post_for("/settings/personal-update/cancel", &json!({}))
+}
+
+pub fn install_personal_update(client: &Client) -> Request<PersonalUpdate> {
+    client.post_for("/settings/personal-update/install", &json!({}))
 }

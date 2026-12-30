@@ -115,6 +115,10 @@ pub(crate) fn look_for_release(cx: &mut App) {
 }
 
 impl Raised {
+    pub(super) fn any(&self) -> bool {
+        self.wanted.any()
+    }
+
     fn want(&mut self, notice: Notice, wanted: bool, cx: &mut Context<super::Host>) {
         let slot = match notice {
             Notice::Update => &mut self.wanted.update,

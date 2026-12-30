@@ -76,7 +76,7 @@ pub mod now_playing;
 pub mod output;
 mod overlay;
 pub use overlay::Anchor;
-pub(crate) use overlay::open_layers;
+pub(crate) use overlay::{floating, open_layers};
 pub mod option_list;
 pub mod page_bar;
 pub mod pager;

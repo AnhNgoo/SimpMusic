@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="ag_update_installing">Đang chuẩn bị bản cập nhật trong Windows…</string>
+    <string name="ag_update_staged">Windows đã tiếp nhận bản cập nhật. Bản mới sẽ có hiệu lực trong lần mở AG Player tiếp theo.</string>
+    <string name="ag_update_install_fallback">Windows chưa thể tự chuẩn bị bản cập nhật. Hãy mở App Installer để tiếp tục.</string>
+    <string name="ag_update_automatic_description">Tự kiểm tra và tải bản cập nhật đã ký. Bắt đầu cài khi tạm dừng phát nhạc, với xác nhận của Windows nếu cần.</string>
+    <string name="ag_update_waiting_idle">Đã xác minh bản cập nhật. Trình cài đặt sẽ mở khi tạm dừng phát nhạc và AG Player đang hiển thị.</string>
     <string name="ag_update_lan_subtitle">Qua máy chủ cập nhật AG Player</string>
     <string name="lyrics_sources">Nguồn lời bài hát</string>
     <string name="audio_modulation">Chorus và flanger</string>

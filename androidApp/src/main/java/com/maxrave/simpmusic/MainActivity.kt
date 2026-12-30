@@ -173,6 +173,7 @@ class MainActivity : AppCompatActivity() {
         // fetched lyrics, canvas and the AI translation once per leftover instance.
         if (!isFirstActivity) viewModel.countAppOpen()
         VersionManager.initialize()
+        PersonalUpdate.checkOnForeground(this)
         if (intent?.dataString == "agplayer://check-for-updates") {
             PersonalUpdate.showUpdates(this)
         }

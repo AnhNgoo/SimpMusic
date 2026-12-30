@@ -372,7 +372,11 @@ pub fn about(rows: &Rows, checking: bool) -> SettingGroup {
         group = group.row(rows.switch(
             keys::AUTO_CHECK_FOR_UPDATES,
             t!(auto_check_for_update),
-            t!(auto_check_for_update_description),
+            if cfg!(windows) {
+                t!(ag_update_automatic_description)
+            } else {
+                t!(auto_check_for_update_description)
+            },
         ));
     }
     // Only a build that can report has the switch.
