@@ -10,6 +10,7 @@ class VoiceSearchIntentTest {
     fun `matches fresh MEDIA_PLAY_FROM_SEARCH intents and ignores history or other actions`() {
         val historyFlag = 0x00100000
         assertTrue(isVoiceSearchIntent(ACTION_MEDIA_PLAY_FROM_SEARCH, flags = 0, launchedFromHistoryFlag = historyFlag))
+        assertTrue(isVoiceSearchIntent(ACTION_MEDIA_SEARCH, flags = 0, launchedFromHistoryFlag = historyFlag))
         assertFalse(
             isVoiceSearchIntent(
                 ACTION_MEDIA_PLAY_FROM_SEARCH,

@@ -390,89 +390,123 @@ internal fun CrossfadeHeroOverlay(
     modifier: Modifier = Modifier,
 ) {
     if (!enabled || !crossfading || outgoingCover.isNullOrBlank() || incomingCover.isNullOrBlank()) return
-    val p = progress.coerceIn(0f, 1f)
-    // Open phase (0..0.22), blend phase (0.22..0.78), settle phase (0.78..1.0).
+    // Smoothly interpolate discrete player progress updates into continuous 60-120fps motion.
+    val smoothProgress by
+        animateFloatAsState(
+            targetValue = progress.coerceIn(0f, 1f),
+            animationSpec = tween(durationMillis = 150, easing = LinearEasing),
+            label = "crossfadeHeroSmooth",
+        )
+    // Continuous wall-clock phase drives light ribbon & bokeh particles so they never stutter.
+    val flowPhase by
+        rememberInfiniteTransition(label = "crossfadeHeroFlow").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(durationMillis = 2400, easing = LinearEasing)),
+            label = "crossfadeHeroFlowPhase",
+        )
+    val p = smoothProgress.coerceIn(0f, 1f)
+    // Continuous choreography: smooth open (0..0.24), hold/blend (0.24..0.72), settle to full cover (0.72..1.0).
     val split =
         when {
-            p < 0.22f -> FastOutSlowInEasing.transform(p / 0.22f)
-            p > 0.78f -> FastOutSlowInEasing.transform(((1f - p) / 0.22f).coerceIn(0f, 1f))
+            p < 0.24f -> FastOutSlowInEasing.transform(p / 0.24f)
+            p > 0.72f -> FastOutSlowInEasing.transform(((1f - p) / 0.28f).coerceIn(0f, 1f))
             else -> 1f
         }
-    val outgoingAlpha = (1f - ((p - 0.50f) / 0.38f).coerceIn(0f, 1f)).coerceIn(0f, 1f)
-    val incomingAlpha = (0.45f + 0.55f * FastOutSlowInEasing.transform(p)).coerceIn(0f, 1f)
+    val settle = if (p > 0.72f) FastOutSlowInEasing.transform(((p - 0.72f) / 0.28f).coerceIn(0f, 1f)) else 0f
     val scrimAlpha =
         when {
-            p < 0.14f -> FastOutSlowInEasing.transform(p / 0.14f)
-            p > 0.88f -> FastOutSlowInEasing.transform(((1f - p) / 0.12f).coerceIn(0f, 1f))
+            p < 0.10f -> FastOutSlowInEasing.transform(p / 0.10f)
+            p > 0.90f -> FastOutSlowInEasing.transform(((1f - p) / 0.10f).coerceIn(0f, 1f))
             else -> 1f
         }
-    val settle = if (p > 0.78f) FastOutSlowInEasing.transform(((p - 0.78f) / 0.22f).coerceIn(0f, 1f)) else 0f
-    val glowAlpha = (split * 0.9f).coerceIn(0f, 0.9f)
+    val outgoingAlpha = (1f - ((p - 0.42f) / 0.42f).coerceIn(0f, 1f)).coerceIn(0f, 1f)
+    val incomingAlpha = (0.35f + 0.65f * FastOutSlowInEasing.transform((p / 0.72f).coerceIn(0f, 1f))).coerceIn(0f, 1f)
+    val glowAlpha = (split * 0.92f).coerceIn(0f, 0.92f)
     val light = remember(accentColor) { accentColor.toLight() }
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
 
     androidx.compose.foundation.layout.BoxWithConstraints(
         modifier =
             modifier
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
                 .graphicsLayer { alpha = scrimAlpha },
         contentAlignment = Alignment.Center,
     ) {
         val heroW = maxWidth
         val heroSize = minOf(maxWidth, maxHeight)
-        val outSize = lerp(heroSize * 0.50f, heroSize * 0.48f, split)
-        val inSize = lerp(heroSize * 0.48f, heroSize * 0.96f, settle)
-        val spreadX = lerp(0.dp, heroW * 0.24f, split * (1f - settle))
+        val outScale = androidx.compose.ui.util.lerp(0.98f, 0.56f, split) * androidx.compose.ui.util.lerp(1f, 0.88f, settle)
+        val inScale = androidx.compose.ui.util.lerp(0.56f, 0.98f, settle)
+        val spreadX = heroW * 0.23f * split
 
-        // Opaque backdrop scrim so the static cover underneath never peeks through.
+        // Seamless ambient backdrop blending outgoing tint into dark glass (no hard box pop).
         androidx.compose.foundation.Canvas(modifier = Modifier.matchParentSize()) {
-            drawRect(color = Color(0xFF0A0A0E).copy(alpha = 0.95f))
+            drawRect(color = Color(0xFF0A0A10).copy(alpha = 0.94f))
             drawRect(
                 brush =
                     Brush.radialGradient(
-                        colors = listOf(accentColor.copy(alpha = 0.34f * split), Color.Transparent),
-                        center = Offset(size.width / 2f, size.height / 2f),
-                        radius = size.maxDimension * 0.65f,
+                        colors = listOf(accentColor.copy(alpha = 0.42f * split), Color.Transparent),
+                        center = Offset(size.width * 0.28f, size.height * 0.5f),
+                        radius = size.maxDimension * 0.60f,
+                    ),
+            )
+            drawRect(
+                brush =
+                    Brush.radialGradient(
+                        colors = listOf(light.copy(alpha = 0.34f * split), Color.Transparent),
+                        center = Offset(size.width * 0.72f, size.height * 0.5f),
+                        radius = size.maxDimension * 0.60f,
                     ),
             )
         }
 
-        // Glowing particle bridge flowing left (outgoing) -> right (incoming).
+        // Silky energy ribbon + 8 continuously flowing bokeh sparks connecting both covers.
         androidx.compose.foundation.Canvas(
             modifier =
                 Modifier
-                    .size(width = heroW, height = heroSize * 0.68f)
+                    .size(width = heroW, height = heroSize * 0.72f)
                     .graphicsLayer { alpha = glowAlpha },
         ) {
             val cy = size.height / 2f
-            val leftX = size.width * 0.30f
-            val rightX = size.width * 0.70f
+            val leftX = size.width * 0.26f
+            val rightX = size.width * 0.74f
+            // Wide soft aura.
             drawRect(
                 brush =
                     Brush.horizontalGradient(
-                        colors = listOf(Color.Transparent, light.copy(alpha = 0.35f), accentColor.copy(alpha = 0.55f), light.copy(alpha = 0.45f), Color.Transparent),
-                        startX = leftX - 40f,
-                        endX = rightX + 40f,
+                        colors = listOf(Color.Transparent, accentColor.copy(alpha = 0.38f), light.copy(alpha = 0.60f), accentColor.copy(alpha = 0.32f), Color.Transparent),
+                        startX = leftX - 48f,
+                        endX = rightX + 48f,
                     ),
                 topLeft = Offset(0f, cy - size.height * 0.22f),
                 size = Size(size.width, size.height * 0.44f),
             )
-            // 7 subtle travelling sparks locked to real fade progress.
-            for (i in 0 until 7) {
-                val phase = (p * 1.6f + i * 0.14f) % 1f
+            // Bright flowing core streak.
+            drawRect(
+                brush =
+                    Brush.horizontalGradient(
+                        colors = listOf(Color.Transparent, light.copy(alpha = 0.55f), Color.White.copy(alpha = 0.75f), light.copy(alpha = 0.45f), Color.Transparent),
+                        startX = leftX,
+                        endX = rightX,
+                    ),
+                topLeft = Offset(0f, cy - 3.5f * density),
+                size = Size(size.width, 7f * density),
+            )
+            for (i in 0 until 8) {
+                val phase = (flowPhase + i * 0.125f) % 1f
                 val sx = leftX + (rightX - leftX) * phase
                 val wave = kotlin.math.sin((phase * kotlin.math.PI).toFloat())
-                val sy = cy + kotlin.math.sin(((phase * 2.5f + i) * kotlin.math.PI).toFloat()) * (size.height * 0.14f)
-                val radius = (3.5f + 5.5f * wave) * density
+                val sy = cy + kotlin.math.sin(((phase * 2.2f + i * 0.7f) * kotlin.math.PI).toFloat()) * (size.height * 0.16f)
+                val radius = (3f + 7f * wave) * density
                 drawCircle(
-                    color = lerp(light, Color.White, wave * 0.6f).copy(alpha = (0.35f + 0.65f * wave) * glowAlpha),
+                    color = lerp(accentColor, Color.White, 0.35f + 0.55f * wave).copy(alpha = (0.28f + 0.68f * wave) * glowAlpha),
                     radius = radius,
                     center = Offset(sx, sy),
                 )
             }
         }
 
-        // Outgoing cover (left).
+        // Outgoing cover (glides smoothly left & shrinks gently).
         AsyncImage(
             model =
                 ImageRequest
@@ -485,15 +519,17 @@ internal fun CrossfadeHeroOverlay(
             contentScale = ContentScale.Crop,
             modifier =
                 Modifier
-                    .size(outSize)
+                    .size(heroSize)
                     .graphicsLayer {
-                        translationX = -spreadX.toPx() * (1f - ((p - 0.78f) / 0.22f).coerceIn(0f, 1f))
-                        alpha = outgoingAlpha.coerceIn(0f, 1f)
-                        rotationZ = -4.5f * split
+                        scaleX = outScale
+                        scaleY = outScale
+                        translationX = -spreadX.toPx()
+                        alpha = outgoingAlpha
+                        rotationZ = -5f * split
                     }.clip(shape),
         )
 
-        // Incoming cover (right -> expands smoothly into full centre).
+        // Incoming cover (glides from right & zooms smoothly to full centre).
         AsyncImage(
             model =
                 ImageRequest
@@ -506,12 +542,13 @@ internal fun CrossfadeHeroOverlay(
             contentScale = ContentScale.Crop,
             modifier =
                 Modifier
-                    .size(inSize)
+                    .size(heroSize)
                     .graphicsLayer {
-                        val settle = ((p - 0.78f) / 0.22f).coerceIn(0f, 1f)
-                        translationX = spreadX.toPx() * (1f - settle)
+                        scaleX = inScale
+                        scaleY = inScale
+                        translationX = spreadX.toPx()
                         alpha = incomingAlpha
-                        rotationZ = 4.5f * split * (1f - settle)
+                        rotationZ = 5f * split * (1f - settle)
                     }.clip(shape),
         )
     }

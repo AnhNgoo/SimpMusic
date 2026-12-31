@@ -125,7 +125,7 @@ fn content(
         Style::AppleMusic => cx.global::<Player>().apple.clone().into_any_element(),
     };
     let overlay = (style != Style::Classic)
-        .then(|| covers::hero_overlay(now, width, cx))
+        .then(|| covers::hero_overlay(now, width, window, cx))
         .flatten();
     div()
         .relative()

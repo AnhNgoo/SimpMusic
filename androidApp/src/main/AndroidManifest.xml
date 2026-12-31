@@ -112,10 +112,11 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
 
-            <!-- Google Assistant / Gemini voice playback intents ("Play <song> on SimpMusic").
+            <!-- Google Assistant / Gemini voice playback intents ("Play <song> on AG Player").
                  Kept URI-free because Assistant sends MEDIA_PLAY_FROM_SEARCH with extras only. -->
             <intent-filter>
                 <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <action android:name="android.media.action.MEDIA_SEARCH" />
 
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>

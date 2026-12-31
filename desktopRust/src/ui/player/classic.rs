@@ -245,7 +245,7 @@ fn artwork(
                         .child(canvas)
                         .into_any_element();
                 }
-                let hero = super::covers::hero_stage(&shown, side, cx);
+                let hero = super::covers::hero_stage(&shown, side, window, cx);
                 let cover = if let Some(hero) = hero {
                     div().size(px(side)).child(hero)
                 } else {
