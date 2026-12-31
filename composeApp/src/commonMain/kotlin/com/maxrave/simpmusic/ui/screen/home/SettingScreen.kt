@@ -438,7 +438,10 @@ import simpmusic.composeapp.generated.resources.import_progress_matching
 import simpmusic.composeapp.generated.resources.import_progress_songs
 import simpmusic.composeapp.generated.resources.import_reading_file
 import simpmusic.composeapp.generated.resources.import_result
+import simpmusic.composeapp.generated.resources.import_result_missing_list
 import simpmusic.composeapp.generated.resources.import_result_not_found
+import simpmusic.composeapp.generated.resources.desktop_own_volume
+import simpmusic.composeapp.generated.resources.desktop_own_volume_subtitle
 import simpmusic.composeapp.generated.resources.import_result_skipped
 import simpmusic.composeapp.generated.resources.intro_login_to_discord
 import simpmusic.composeapp.generated.resources.intro_login_to_lastfm
@@ -801,6 +804,7 @@ fun SettingScreen(
     val enableLiquidGlass by viewModel.enableLiquidGlass.collectAsStateWithLifecycle()
     val liquidGlassTint by viewModel.liquidGlassTint.collectAsStateWithLifecycle()
     val scrollLongText by viewModel.titleMarquee.collectAsStateWithLifecycle()
+    val ownVolume by viewModel.ownVolume.collectAsStateWithLifecycle()
     val useSystemFont by viewModel.systemFont.collectAsStateWithLifecycle()
     val textSize by viewModel.textSize.collectAsStateWithLifecycle()
     val animatedLyricsBackground by viewModel.animatedLyricsBackground.collectAsStateWithLifecycle()
@@ -1911,6 +1915,14 @@ fun SettingScreen(
                                 onClick = { navController.navigate(AndroidAutoDestination) },
                             )
                         }
+                    }
+                    if (getPlatform() == Platform.Desktop) {
+                        SettingItem(
+                            title = stringResource(Res.string.desktop_own_volume),
+                            subtitle = stringResource(Res.string.desktop_own_volume_subtitle),
+                            smallSubtitle = true,
+                            switch = (ownVolume to { viewModel.setOwnVolume(it) }),
+                        )
                     }
                     // Under Playback rather than Audio because that whole group sits inside an
                     // Android-only branch — "Open system equalizer" is an Android feature — and this
@@ -4085,6 +4097,24 @@ private fun ImportProgressDialog(
                                 text = stringResource(Res.string.import_result_not_found, progress.result.notFound),
                                 style = typo().bodySmall,
                             )
+                        }
+                        if (progress.result.missingTracks.isNotEmpty()) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = stringResource(Res.string.import_result_missing_list),
+                                style = typo().labelMedium,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            LazyColumn(
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 160.dp),
+                            ) {
+                                items(progress.result.missingTracks) { label ->
+                                    Text(
+                                        text = "• $label",
+                                        style = typo().bodySmall,
+                                    )
+                                }
+                            }
                         }
                         if (progress.result.skippedEntries > 0) {
                             Spacer(Modifier.height(8.dp))

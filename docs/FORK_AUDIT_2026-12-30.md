@@ -328,5 +328,42 @@ Nguồn đã đọc đầy đủ: `FORK.md` (`6,252 bytes`) + 18 commit riêng t
 - **`joseo:core 3b2f163` (`OwnVolume`):** `MpvPlayer.kt` chủ ý dùng `ao-volume` để phản hồi trượt âm lượng tức thì không trễ buffer 1–2s (có fallback software volume khi thiết bị không lộ mixer); không đổi mặc định khi chưa có yêu cầu cụ thể về Volume Mixer Windows.
 - **P3 kiến trúc riêng quá lớn (nên tách thành dự án riêng nếu thật sự cần):** `Muzix 2d27afd`/`2003aa5` (Float32 Vicanek 10-band EQ / BS2B DSP), `Muzix 24c4247`/`ca9e337` (tab phát file âm thanh trên thiết bị), `baotrq/core 53ad6d7`/`b8c9cda` (matched music videos), `ShiroiKuma 1cefa34` (bộ tùy biến font/màu/bo góc + export/import sâu), `baotrq/project-2b 3afdb00` (viết lại >2.000 dòng 5 màn hình Library/Playlist/Album).
 
+---
+
+## 11. Tích hợp tiếp các tính năng tùy biến xe, `OwnVolume`, danh sách bài import thiếu & sửa lỗi AI/Live/Pause trong bản **`qa-77`** (`77` / `2.9.0.11`)
+
+**Unit test:** **426/426 PASS** (`aiService` 5/5, `kotlinYtmusicScraper` 32/32, `media-jvm` 16/16, `data` 173/173, `media3` 41/41, `composeApp` 144/144, `androidApp` 15/15; `0 fail`, `0 err`, `0 skip`).
+
+### Đã tích hợp & kiểm thử thật trong `qa-77`
+- **`baotrq/core ebd645d` (AI translation default model):** nâng cấp model mặc định cho Gemini trong `AiService.kt` từ `gemini-2.0-flash` → **`gemini-2.5-flash`**. *(Đã xác minh `listModels()` động đã có sẵn trong `AiService.kt:129`.)*
+- **`baotrq/core 74fa662` (Chặn seek trên live stream):** thêm guard `if (isCurrentTrackLive()) return` cho `seekBack()` và `seekForward()` trong `CrossfadeExoPlayerAdapter.kt`.
+- **`Muzix 1e4c09a` (Xóa spinner treo khi pause):** phát thêm `onIsLoadingChanged(false)` ở `InternalState.PAUSED` và `InternalState.READY` (khi `!internalPlayWhenReady`) trong `CrossfadeExoPlayerAdapter.kt`.
+- **`joseo:core 05ce8ca` (Báo chi tiết bài không tìm thấy khi import link):** thêm `missingTracks: List<String>` (tối đa 100 nhãn `"Title — Artist"`) vào `ImportResult` / `ImportRepositoryImpl.importLinkFile()` và hiển thị danh sách cuộn ngay trong hộp thoại `ImportProgress.Success` ở `SettingScreen.kt` (chuỗi EN/VI `import_result_missing_list`).
+- **`joseo:core 3b2f163` (`OwnVolume` — âm lượng riêng Windows/Desktop):**
+  - Thêm `DesktopAudioPrefs.OWN_VOLUME = "desktop_own_volume"`, hàm thuần `mpvVolumeTargets(...)` và `setOwnVolume(enabled)` trong `MpvPlayer.kt` (khi bật, `ao-volume = null` để không đụng Windows Volume Mixer).
+  - Nối `MpvPlayerAdapter.kt` theo dõi `DesktopAudioPrefs.OWN_VOLUME`, áp dụng cho cả handle đang chạy lẫn handle mới tạo.
+  - Thêm công tắc **"Âm lượng riêng trong ứng dụng"** (`SettingsViewModel.ownVolume` / `setOwnVolume`, `SettingScreen.kt` nhóm `playback` trên `Platform.Desktop`, chuỗi EN/VI).
+  - Unit test: `OwnVolumeTest.kt` (3 tests).
+- **`ShiroiKuma f1bd799` + `1cefa34` (Tùy biến màu nhấn màn hình Android Auto / Xforce):**
+  - Mở rộng `CarPrefs.kt` với `ACCENT_THEME` và `CarAccentTheme` (5 chủ đề độ tương phản cao: `cyan`, `red`, `amber`, `emerald`, `violet`).
+  - Mở rộng `AgCarColors.kt` (`accentColors` / `accentFor`) cung cấp cặp màu sáng/tối riêng cho từng chủ đề.
+  - `LibraryTabCarScreen.kt` theo dõi `CarPrefs.ACCENT_THEME` trực tiếp và đổi màu nút tìm kiếm theo lựa chọn.
+  - Thêm hàng **"Màu nhấn màn hình xe"** (`PickerDialog`) trong `AndroidAutoScreen.kt` + `AndroidAutoViewModel.kt` (chuỗi EN/VI).
+  - Unit test: `AgCarColorsTest.kt` (2 tests).
+
+### Đã kiểm tra thêm và xác nhận ĐÃ CÓ sẵn trong `AG-Player`
+- **Tùy biến giao diện app (ShiroiKuma):** `LIQUID_GLASS_TINT_KEY`, `SYSTEM_FONT_KEY`, `TEXT_SIZE_KEY`, `TITLE_MARQUEE_KEY` đã có sẵn trong `SettingsViewModel.kt`.
+- **Nguồn lời bài hát (`SimpMusicLyricsClient.kt`):** đã có 6 nguồn (`SimpMusic`, `BetterLyrics`, `LRCLIB`, `LrcRed`, `KuGou`, `NetEase`).
+- **Offline artwork cache (`Muzix 8364467`):** đã có `NetworkFirstInterceptor.kt` (TTL 24h + stale fallback + staged promote + `512 MB` `DiskCache`).
+- **Hiệu ứng âm thanh DSP (`Muzix 2d27afd`):** đã có `EqualizerAudioProcessor`, `StereoEffectsAudioProcessor` (Crossfeed, Night mode, Chorus/Flanger, Distortion, Mono/Balance), `EightDAudioProcessor`, `ConvolutionReverbAudioProcessor`, `EchoAudioProcessor`.
+- **Android Auto search playback (`baotrq/core 6a3001c`):** đã có guard đầy đủ trong `CarUiExt.kt` (`playViaBrowser`).
+
+### Mục lớn còn thật sự chưa có (ứng viên cho `qa-78`+)
+- **`Muzix 24c4247` + `ca9e337`:** tab **Nhạc trên thiết bị (On-device audio)** dùng `MediaStore.Audio.Media` (`READ_MEDIA_AUDIO` đã khai báo sẵn trong `AndroidManifest.xml`).
+- **`baotrq/core 53ad6d7` / `b8c9cda`:** Matched music videos (khớp MV bằng âm thanh).
+- **`joseo:main 29a4b55`:** trang chủ Flow moods & mixes.
+- **`baotrq/core 9ad0431` (phần còn lại):** provider lyrics YouLyPlus / Unison.
+
+
 
 

@@ -59,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.maxrave.domain.data.entities.CarPinSource
 import com.maxrave.domain.data.entities.CarPinnedPlaylistEntity
+import com.maxrave.domain.manager.CarAccentTheme
 import com.maxrave.domain.repository.CarRepository
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
@@ -80,6 +81,12 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.android_auto
+import simpmusic.composeapp.generated.resources.android_auto_accent_amber
+import simpmusic.composeapp.generated.resources.android_auto_accent_color
+import simpmusic.composeapp.generated.resources.android_auto_accent_cyan
+import simpmusic.composeapp.generated.resources.android_auto_accent_emerald
+import simpmusic.composeapp.generated.resources.android_auto_accent_red
+import simpmusic.composeapp.generated.resources.android_auto_accent_violet
 import simpmusic.composeapp.generated.resources.android_auto_add_pin
 import simpmusic.composeapp.generated.resources.android_auto_car_screen
 import simpmusic.composeapp.generated.resources.android_auto_pinned
@@ -105,8 +112,19 @@ fun AndroidAutoScreen(
     val localPlaylists by viewModel.localPlaylists.collectAsStateWithLifecycle()
     val savedPlaylists by viewModel.savedPlaylists.collectAsStateWithLifecycle()
     val quickAdd by viewModel.quickAddPlaylist.collectAsStateWithLifecycle()
+    val accentTheme by viewModel.accentTheme.collectAsStateWithLifecycle()
     var showPinPicker by rememberSaveable { mutableStateOf(false) }
     var showQuickAddPicker by rememberSaveable { mutableStateOf(false) }
+    var showAccentPicker by rememberSaveable { mutableStateOf(false) }
+
+    val accentLabels =
+        mapOf(
+            CarAccentTheme.CYAN to stringResource(Res.string.android_auto_accent_cyan),
+            CarAccentTheme.RED to stringResource(Res.string.android_auto_accent_red),
+            CarAccentTheme.AMBER to stringResource(Res.string.android_auto_accent_amber),
+            CarAccentTheme.EMERALD to stringResource(Res.string.android_auto_accent_emerald),
+            CarAccentTheme.VIOLET to stringResource(Res.string.android_auto_accent_violet),
+        )
 
     val title = stringResource(Res.string.android_auto)
     val listState = rememberLazyListState()
@@ -148,6 +166,11 @@ fun AndroidAutoScreen(
                             localPlaylists.firstOrNull { it.id == quickAdd }?.title
                                 ?: stringResource(Res.string.android_auto_quick_add_none),
                         onClick = { showQuickAddPicker = true },
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.android_auto_accent_color),
+                        subtitle = accentLabels[accentTheme].orEmpty(),
+                        onClick = { showAccentPicker = true },
                     )
                 }
             }
@@ -214,6 +237,19 @@ fun AndroidAutoScreen(
                 showQuickAddPicker = false
             },
             onDismiss = { showQuickAddPicker = false },
+        )
+    }
+    if (showAccentPicker) {
+        PickerDialog(
+            title = stringResource(Res.string.android_auto_accent_color),
+            items = CarAccentTheme.entries,
+            label = { accentLabels[it].orEmpty() },
+            selected = { it == accentTheme },
+            onPick = {
+                viewModel.setAccentTheme(it)
+                showAccentPicker = false
+            },
+            onDismiss = { showAccentPicker = false },
         )
     }
 }

@@ -1644,4 +1644,13 @@
     <string name="ag_update_invalid_feed">The update manifest or channel configuration could not be verified. No update was installed.</string>
     <string name="ag_update_invalid_package">The downloaded package could not be verified. No update was installed. Try downloading it again.</string>
     <string name="ag_update_retry">Check again</string>
+    <string name="android_auto_accent_color">Car screen accent color</string>
+    <string name="android_auto_accent_cyan">Cyan (default)</string>
+    <string name="android_auto_accent_red">Racing red</string>
+    <string name="android_auto_accent_amber">Amber night</string>
+    <string name="android_auto_accent_emerald">Emerald</string>
+    <string name="android_auto_accent_violet">Violet</string>
+    <string name="desktop_own_volume">Own app volume</string>
+    <string name="desktop_own_volume_subtitle">Adjust volume inside AG Player without changing the Windows Volume Mixer</string>
+    <string name="import_result_missing_list">Tracks not found:</string>
 </resources>

@@ -25,6 +25,7 @@ import com.maxrave.domain.data.entities.CarPinSource
 import com.maxrave.domain.data.entities.CarPinnedPlaylistEntity
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.PlaylistEntity
+import com.maxrave.domain.manager.CarAccentTheme
 import com.maxrave.domain.manager.CarPrefs
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.CarRepository
@@ -60,11 +61,15 @@ class AndroidAutoViewModel(
     private val _quickAddPlaylist = MutableStateFlow<Long?>(null)
     val quickAddPlaylist: StateFlow<Long?> = _quickAddPlaylist
 
+    private val _accentTheme = MutableStateFlow(CarAccentTheme.CYAN)
+    val accentTheme: StateFlow<CarAccentTheme> = _accentTheme
+
     init {
         viewModelScope.launch { carRepository.pinnedPlaylists.collect { _pinned.value = it } }
         viewModelScope.launch { localPlaylistRepository.getAllLocalPlaylists().collect { _localPlaylists.value = it } }
         viewModelScope.launch { playlistRepository.getLikedPlaylists().collect { _savedPlaylists.value = it } }
         viewModelScope.launch { dataStoreManager.getString(CarPrefs.QUICK_ADD_PLAYLIST).collect { _quickAddPlaylist.value = it?.toLongOrNull() } }
+        viewModelScope.launch { dataStoreManager.getString(CarPrefs.ACCENT_THEME).collect { _accentTheme.value = CarAccentTheme.fromKey(it) } }
     }
 
     // Each change starts from the last list written, one after another, so quick taps never lose one.
@@ -97,6 +102,10 @@ class AndroidAutoViewModel(
 
     fun setQuickAddPlaylist(id: Long?) {
         viewModelScope.launch { dataStoreManager.putString(CarPrefs.QUICK_ADD_PLAYLIST, id?.toString().orEmpty()) }
+    }
+
+    fun setAccentTheme(theme: CarAccentTheme) {
+        viewModelScope.launch { dataStoreManager.putString(CarPrefs.ACCENT_THEME, theme.key) }
     }
 
     companion object {

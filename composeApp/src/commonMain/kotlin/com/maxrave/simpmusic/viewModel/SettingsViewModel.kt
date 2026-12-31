@@ -45,6 +45,7 @@ import com.maxrave.domain.data.player.OutputMix
 import com.maxrave.domain.data.player.ReverbPreset
 import com.maxrave.domain.extension.toNetScapeString
 import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.manager.DesktopAudioPrefs
 import com.maxrave.domain.manager.NetworkPrefs
 import com.maxrave.ktorext.network.AppNetwork
 import com.maxrave.ktorext.network.DohProbe
@@ -303,6 +304,9 @@ class SettingsViewModel(
     private val _titleMarquee = MutableStateFlow(true)
     val titleMarquee: StateFlow<Boolean> = _titleMarquee
 
+    private val _ownVolume = MutableStateFlow(false)
+    val ownVolume: StateFlow<Boolean> = _ownVolume
+
     private val _liquidGlassTint = MutableStateFlow(LiquidGlassLook.DEFAULT)
     val liquidGlassTint: StateFlow<Float> = _liquidGlassTint
 
@@ -502,6 +506,9 @@ class SettingsViewModel(
         getEnableLiquidGlass()
         viewModelScope.launch {
             dataStoreManager.getString(TITLE_MARQUEE_KEY).collect { _titleMarquee.value = it != DataStoreManager.FALSE }
+        }
+        viewModelScope.launch {
+            dataStoreManager.getString(DesktopAudioPrefs.OWN_VOLUME).collect { _ownVolume.value = it == DataStoreManager.TRUE }
         }
         viewModelScope.launch {
             dataStoreManager.getString(LIQUID_GLASS_TINT_KEY).collect { _liquidGlassTint.value = it.toLiquidGlassTint() }
@@ -1062,6 +1069,12 @@ class SettingsViewModel(
     fun setTitleMarquee(enabled: Boolean) {
         viewModelScope.launch {
             dataStoreManager.putString(TITLE_MARQUEE_KEY, if (enabled) DataStoreManager.TRUE else DataStoreManager.FALSE)
+        }
+    }
+
+    fun setOwnVolume(enabled: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.putString(DesktopAudioPrefs.OWN_VOLUME, if (enabled) DataStoreManager.TRUE else DataStoreManager.FALSE)
         }
     }
 

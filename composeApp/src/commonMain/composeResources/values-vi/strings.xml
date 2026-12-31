@@ -1626,4 +1626,13 @@
     <plurals name="sleep_timer_songs_left">
         <item quantity="other">Hẹn giờ ngủ - còn %1$d bài hát</item>
     </plurals>
+    <string name="android_auto_accent_color">Màu nhấn màn hình xe</string>
+    <string name="android_auto_accent_cyan">Xanh cyan (mặc định)</string>
+    <string name="android_auto_accent_red">Đỏ thể thao</string>
+    <string name="android_auto_accent_amber">Vàng hổ phách (ban đêm)</string>
+    <string name="android_auto_accent_emerald">Xanh ngọc lục bảo</string>
+    <string name="android_auto_accent_violet">Tím violet</string>
+    <string name="desktop_own_volume">Âm lượng riêng trong ứng dụng</string>
+    <string name="desktop_own_volume_subtitle">Chỉnh âm lượng riêng trong AG Player mà không thay đổi Windows Volume Mixer</string>
+    <string name="import_result_missing_list">Các bài không tìm thấy:</string>
 </resources>
