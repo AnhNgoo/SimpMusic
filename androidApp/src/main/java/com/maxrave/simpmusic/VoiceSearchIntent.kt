@@ -19,7 +19,7 @@ private const val MEDIA_SERVICE_CLASS = "com.maxrave.media3.service.SimpleMediaS
 private const val CONTROLLER_RELEASE_DELAY_MS = 15_000L
 
 internal const val ACTION_MEDIA_PLAY_FROM_SEARCH = "android.media.action.MEDIA_PLAY_FROM_SEARCH"
-internal const val ACTION_MEDIA_SEARCH = "android.media.action.MEDIA_SEARCH"
+internal const val ACTION_MEDIA_SEARCH = "android.intent.action.MEDIA_SEARCH"
 internal const val EXTRA_SEARCH_QUERY = "query"
 internal const val EXTRA_MEDIA_FOCUS = "android.intent.extra.focus"
 internal const val EXTRA_MEDIA_TITLE = "android.intent.extra.title"

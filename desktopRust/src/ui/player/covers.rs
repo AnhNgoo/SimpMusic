@@ -98,9 +98,9 @@ pub(super) fn hero_stage(
     let flow = ((SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
-        .as_secs_f32())
+        .as_secs_f64())
         / 2.4)
-        .fract();
+        .fract() as f32;
     // Smooth S-curve easing for seamless choreography.
     let ease = |t: f32| {
         let t = t.clamp(0., 1.);
