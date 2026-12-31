@@ -443,7 +443,7 @@
     <string name="audio_night_mode">Night mode</string>
     <string name="audio_night_mode_description">Lifts the quiet parts, for listening at a low volume</string>
     <string name="audio_mono_balance">Mono and balance</string>
-    <string name="audio_mono_balance_description">Both ears hear the same, or one side plays louder</string>
+    <string name="audio_mono_balance_description">Audio effects: play mono, center low bass below 120 Hz, or shift left/right balance</string>
     <string name="effect_level_light">Light</string>
     <string name="effect_level_medium">Medium</string>
     <string name="effect_level_strong">Strong</string>
@@ -1664,7 +1664,9 @@
     <string name="import_result_missing_list">Tracks not found:</string>
     <string name="device_audio_tab">On device</string>
     <string name="device_audio_refresh">Refresh</string>
-    <string name="device_audio_empty">No local audio files found (grant audio storage permission on Android, or place audio files in ~/Music on Desktop).</string>
+    <string name="device_audio_empty">No local audio files found (grant audio permission on Android, or place audio files in your Music folder on Desktop).</string>
+    <string name="device_audio_grant_permission">Grant audio permission</string>
+    <string name="playlist_youtube_sign_in_hint">Sign in to YouTube in Settings to see and save to your YouTube playlists.</string>
     <string name="flow_moods_title">Flow &amp; Mixes</string>
     <string name="flow_mood_focus">Focus</string>
     <string name="flow_mood_chill">Chill</string>

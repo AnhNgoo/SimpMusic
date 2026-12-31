@@ -55,4 +55,27 @@ class DeviceAudioLibraryTest {
             parent.toFile().deleteRecursively()
         }
     }
+
+    @Test
+    fun `windows registry parser expands relocated music folder`() {
+        val sample =
+            """
+            HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders
+                My Music    REG_EXPAND_SZ    %USERPROFILE%\RelocatedMusic
+            """.trimIndent()
+        val parsed = parseWindowsMusicFolder(sample, mapOf("USERPROFILE" to "D:\\GodPunish"))
+        assertEquals(java.nio.file.Path.of("D:\\GodPunish\\RelocatedMusic"), parsed)
+    }
+
+    @Test
+    fun `multi-root scan deduplicates overlapping directories`() {
+        val root = Files.createTempDirectory("ag-dup-audio")
+        try {
+            Files.write(root.resolve("Solo.mp3"), byteArrayOf(1))
+            val tracks = scanDeviceAudioLibrary(listOf(root, root))
+            assertEquals(listOf("Solo"), tracks.map { it.title })
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
 }

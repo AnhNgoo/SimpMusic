@@ -146,7 +146,7 @@ pub struct ChartButton;
 
 impl RenderOnce for ChartButton {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        const LABEL: &str = "Introducing SimpMusic Chart";
+        const LABEL: &str = "Introducing AG Player Chart";
         let theme = Theme::current(cx);
         let [fill, border, ink] = if theme.dark {
             [CHART_FILL, CHART_BORDER, CHART_INK]

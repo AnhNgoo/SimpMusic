@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,6 +47,8 @@ import com.maxrave.domain.data.player.DeviceAudioTrack
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.mediaservice.handler.PlaylistType
 import com.maxrave.domain.mediaservice.handler.QueueData
+import com.maxrave.simpmusic.expect.hasDeviceAudioPermission
+import com.maxrave.simpmusic.expect.rememberDeviceAudioPermissionRequester
 import com.maxrave.simpmusic.expect.scanDeviceAudioTracks
 import com.maxrave.simpmusic.ui.theme.typo
 import kotlinx.coroutines.launch
@@ -53,6 +56,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.device_audio_empty
+import simpmusic.composeapp.generated.resources.device_audio_grant_permission
 import simpmusic.composeapp.generated.resources.device_audio_refresh
 import simpmusic.composeapp.generated.resources.device_audio_tab
 
@@ -65,16 +69,36 @@ fun DeviceAudioTab(
     val scope = rememberCoroutineScope()
     var tracks by remember { mutableStateOf<List<DeviceAudioTrack>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var hasPermission by remember { mutableStateOf(hasDeviceAudioPermission()) }
     var query by remember { mutableStateOf("") }
     val playlistTitle = stringResource(Res.string.device_audio_tab)
 
     suspend fun reload() {
+        hasPermission = hasDeviceAudioPermission()
+        if (!hasPermission) {
+            tracks = emptyList()
+            loading = false
+            return
+        }
         loading = true
         tracks = scanDeviceAudioTracks()
         loading = false
     }
 
-    LaunchedEffect(Unit) { reload() }
+    val requestPermission =
+        rememberDeviceAudioPermissionRequester { granted ->
+            hasPermission = granted
+            if (granted) scope.launch { reload() }
+        }
+
+    LaunchedEffect(Unit) {
+        if (hasDeviceAudioPermission()) {
+            reload()
+        } else {
+            loading = false
+            requestPermission()
+        }
+    }
 
     val filtered =
         remember(tracks, query) {
@@ -106,7 +130,15 @@ fun DeviceAudioTab(
                         text = "$playlistTitle (${tracks.size})",
                         style = typo().titleMedium,
                     )
-                    TextButton(onClick = { scope.launch { reload() } }) {
+                    TextButton(
+                        onClick = {
+                            if (hasDeviceAudioPermission()) {
+                                scope.launch { reload() }
+                            } else {
+                                requestPermission()
+                            }
+                        },
+                    ) {
                         Text(stringResource(Res.string.device_audio_refresh))
                     }
                 }
@@ -129,12 +161,22 @@ fun DeviceAudioTab(
             }
         } else if (filtered.isEmpty()) {
             item(key = "empty") {
-                Text(
-                    text = stringResource(Res.string.device_audio_empty),
-                    style = typo().bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 24.dp),
-                )
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.device_audio_empty),
+                        style = typo().bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (!hasPermission) {
+                        Button(onClick = requestPermission) {
+                            Text(stringResource(Res.string.device_audio_grant_permission))
+                        }
+                    }
+                }
             }
         } else {
             itemsIndexed(filtered, key = { _, item -> item.uri }) { index, item ->

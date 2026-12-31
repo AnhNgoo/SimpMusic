@@ -828,12 +828,20 @@ fun HomeScreen(
                     ) {
                         if (params == null) {
                             item(key = "flow_moods") {
-                                FlowMoodShelf(
-                                    onSelectMood = { mood ->
-                                        moodExpanded = false
-                                        viewModel.setParams(mood.homeParams)
-                                    },
-                                )
+                                Column {
+                                    // Reserve room for the floating header/chip bar so the shelf never draws under it.
+                                    Spacer(
+                                        Modifier.height(
+                                            with(LocalDensity.current) { topAppBarHeightPx.toDp() } + 8.dp,
+                                        ),
+                                    )
+                                    FlowMoodShelf(
+                                        onSelectMood = { mood ->
+                                            moodExpanded = false
+                                            viewModel.setParams(mood.homeParams)
+                                        },
+                                    )
+                                }
                             }
                         }
                         itemsIndexed(homeShelves, key = { _, item ->
@@ -905,7 +913,7 @@ fun HomeScreen(
                                         Modifier
                                             .padding(horizontal = 15.dp),
                                 ) {
-                                    if (index == 0) {
+                                    if (index == 0 && params != null) {
                                         // The header's own height plus 8dp, so the first section does not
                                         // sit right under the chips.
                                         Spacer(

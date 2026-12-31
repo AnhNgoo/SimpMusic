@@ -288,6 +288,7 @@ pub(super) struct Rows {
     names: Rc<[SharedString]>,
     divider: Option<usize>,
     editing: bool,
+    show_previous: bool,
     selected: HashSet<i64>,
     /// Asking whether the running sleep timer is to stop.
     stopping_sleep: bool,
@@ -358,6 +359,7 @@ impl Rows {
             names: Rc::default(),
             divider: None,
             editing: false,
+            show_previous: false,
             selected: HashSet::new(),
             stopping_sleep: false,
             loading: false,
@@ -403,6 +405,7 @@ impl Rows {
     pub(super) fn closed(&mut self) {
         self.open = false;
         self.editing = false;
+        self.show_previous = false;
         self.selected.clear();
         self.stopping_sleep = false;
         self.reorder.cancel();
@@ -983,20 +986,95 @@ impl Rows {
         }
     }
 
-    fn list_view(&self, cx: &Context<Self>) -> Div {
+    fn list_view(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let state = self.now.read(cx);
         let undo = state.queue.undo_count;
         let shuffle = state.player.is_shuffle && !self.editing && undo == 0;
+        let previous = (!self.upcoming)
+            .then(|| &state.tracks[..state.index().min(state.tracks.len())])
+            .filter(|tracks| !tracks.is_empty())
+            .map(|tracks| tracks.to_vec());
         if undo > 0 {
             self.undone.set(undo);
         }
+        let previous_panel = previous.map(|tracks| {
+            let count = tracks.len();
+            let expanded = self.show_previous;
+            let now = self.now.clone();
+            let toggle = cx.listener(|this, _, _, cx| {
+                this.show_previous = !this.show_previous;
+                cx.notify();
+            });
+            let theme = Theme::current(cx);
+            div()
+                .flex_shrink_0()
+                .px(px(16.))
+                .pb(px(6.))
+                .child(
+                    div()
+                        .id("queue-previous-toggle")
+                        .cursor_pointer()
+                        .rounded(px(10.))
+                        .px(px(10.))
+                        .py(px(6.))
+                        .bg(theme.item_title().opacity(0.06))
+                        .hover(|el| el.bg(theme.item_title().opacity(0.11)))
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .on_click(toggle)
+                        .child(
+                            Text::new(t!(previously_played_in_queue, count))
+                                .role(Role::BodySmall)
+                                .color(theme.item_title().opacity(0.8)),
+                        )
+                        .child(
+                            Text::new(if expanded { "▴" } else { "▾" })
+                                .role(Role::BodySmall)
+                                .color(theme.item_title().opacity(0.65)),
+                        ),
+                )
+                .when(expanded, |el| {
+                    el.child(
+                        div()
+                            .id("queue-previous-list")
+                            .max_h(px(220.))
+                            .overflow_y_scroll()
+                            .pt(px(4.))
+                            .children(tracks.into_iter().enumerate().map(|(ix, track)| {
+                                let row_id = track.row_id;
+                                let play = now.clone();
+                                let options = RowOptions {
+                                    play: Some(Rc::new(move |_, cx| {
+                                        play.read(cx).play_row(row_id, cx)
+                                    })),
+                                    still: true,
+                                    ..RowOptions::default()
+                                };
+                                song_row(
+                                    SharedString::from(format!("queue-previous-{ix}")),
+                                    &track,
+                                    options,
+                                    window,
+                                    cx,
+                                )
+                                .playing(false)
+                            })),
+                    )
+                })
+        });
         div()
             .relative()
             .flex_1()
             .min_h_0()
+            .flex()
+            .flex_col()
+            .children(previous_panel)
             .child(
                 div()
-                    .size_full()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
                     .when(self.upcoming, |list| {
                         list.fade_edges(px(apple::TOP_FADE), px(apple::FOOT_FADE))
                     })
@@ -1058,7 +1136,7 @@ impl Render for Rows {
                 .size_full()
                 .flex()
                 .flex_col()
-                .child(self.list_view(cx))
+                .child(self.list_view(window, cx))
                 .into_any_element();
         }
         let rows = cx.weak_entity();
@@ -1082,7 +1160,7 @@ impl Render for Rows {
             )
             .child(self.heading(cx.entity(), cx))
             .children(plays.then(|| self.playing(window, cx)))
-            .child(self.list_view(cx))
+            .child(self.list_view(window, cx))
             .child(QueueFoot::new(
                 self.editing,
                 self.edit_bar(cx.weak_entity()),

@@ -27,7 +27,7 @@
     <string name="audio_night_mode">Chế độ ban đêm</string>
     <string name="audio_night_mode_description">Làm rõ các đoạn nhỏ tiếng khi nghe ở âm lượng thấp</string>
     <string name="audio_mono_balance">Âm thanh mono và cân bằng kênh</string>
-    <string name="audio_mono_balance_description">Phát cùng âm thanh ở cả hai bên hoặc chỉnh một bên lớn hơn</string>
+    <string name="audio_mono_balance_description">Hiệu ứng âm thanh: phát mono, gom âm trầm dưới 120 Hz về giữa hoặc chỉnh cân bằng trái/phải</string>
     <string name="media_quality">Chất lượng phát và tải xuống</string>
     <string name="media_quality_summary">Wi-Fi %1$s · Dữ liệu di động %2$s · Tải xuống %3$s</string>
     <string name="media_quality_summary_desktop">Phát trực tuyến %1$s · Tải xuống %2$s</string>
@@ -1396,7 +1396,7 @@
     <string name="android_auto_quick_add">Danh sách phát để thêm nhanh</string>
     <string name="android_auto_quick_add_none">Chọn danh sách phát mà nút Thêm trên xe sẽ lưu bài hát vào</string>
     <string name="android_auto_quick_add_done">Đã thêm vào %1$s</string>
-    <string name="android_auto_quick_add_not_set">Chọn danh sách phát để thêm nhanh trong Cài đặt Android Auto của SimpMusic</string>
+    <string name="android_auto_quick_add_not_set">Chọn danh sách phát để thêm nhanh trong Cài đặt Android Auto của AG Player</string>
     <string name="android_auto_pinned">Danh sách phát đã ghim</string>
     <string name="android_auto_add_pin">Ghim danh sách phát</string>
     <string name="android_auto_pinned_count">%1$d trên %2$d · Hiện đầu tiên ở Trang chủ trên xe</string>
@@ -1646,7 +1646,9 @@
     <string name="import_result_missing_list">Các bài không tìm thấy:</string>
     <string name="device_audio_tab">Trên máy</string>
     <string name="device_audio_refresh">Làm mới</string>
-    <string name="device_audio_empty">Không tìm thấy file nhạc cục bộ (hãy cấp quyền đọc âm thanh trên Android, hoặc chép nhạc vào thư mục ~/Music trên Desktop).</string>
+    <string name="device_audio_empty">Không tìm thấy file nhạc cục bộ (hãy cấp quyền đọc âm thanh trên Android, hoặc chép nhạc vào thư mục Music trên Desktop).</string>
+    <string name="device_audio_grant_permission">Cấp quyền đọc nhạc trên máy</string>
+    <string name="playlist_youtube_sign_in_hint">Nếu muốn lưu vào danh sách phát YouTube, hãy đăng nhập YouTube trong Cài đặt.</string>
     <string name="flow_moods_title">Dòng chảy tâm trạng</string>
     <string name="flow_mood_focus">Tập trung</string>
     <string name="flow_mood_chill">Thư giãn</string>

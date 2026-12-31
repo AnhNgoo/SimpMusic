@@ -9,7 +9,15 @@
 
 package com.maxrave.simpmusic.expect
 
+import androidx.compose.runtime.Composable
 import com.maxrave.domain.data.player.DeviceAudioTrack
 
-/** Scans local audio files stored on the current device (MediaStore on Android, ~/Music on Desktop). */
+/** Scans local audio files stored on the current device (MediaStore on Android, Music folder on Desktop). */
 expect suspend fun scanDeviceAudioTracks(): List<DeviceAudioTrack>
+
+/** Returns true when the current platform already allows reading local audio files. */
+expect fun hasDeviceAudioPermission(): Boolean
+
+/** Returns a callback that requests local-audio permission on Android and invokes [onResult]. */
+@Composable
+expect fun rememberDeviceAudioPermissionRequester(onResult: (Boolean) -> Unit): () -> Unit

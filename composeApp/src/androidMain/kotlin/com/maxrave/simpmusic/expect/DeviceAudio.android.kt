@@ -14,22 +14,46 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.MediaStore
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
 import androidx.core.content.ContextCompat
 import com.maxrave.domain.data.player.DeviceAudioTrack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koin.mp.KoinPlatform.getKoin
 
+private fun deviceAudioPermission(): String =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        android.Manifest.permission.READ_MEDIA_AUDIO
+    } else {
+        android.Manifest.permission.READ_EXTERNAL_STORAGE
+    }
+
+actual fun hasDeviceAudioPermission(): Boolean {
+    val context: Context = runCatching { getKoin().get<Context>() }.getOrNull() ?: return false
+    return ContextCompat.checkSelfPermission(context, deviceAudioPermission()) == PackageManager.PERMISSION_GRANTED
+}
+
+@Composable
+actual fun rememberDeviceAudioPermissionRequester(onResult: (Boolean) -> Unit): () -> Unit {
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            onResult(granted)
+        }
+    return {
+        if (hasDeviceAudioPermission()) {
+            onResult(true)
+        } else {
+            launcher.launch(deviceAudioPermission())
+        }
+    }
+}
+
 actual suspend fun scanDeviceAudioTracks(): List<DeviceAudioTrack> =
     withContext(Dispatchers.IO) {
         val context: Context = runCatching { getKoin().get<Context>() }.getOrNull() ?: return@withContext emptyList()
-        val permission =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                android.Manifest.permission.READ_MEDIA_AUDIO
-            } else {
-                android.Manifest.permission.READ_EXTERNAL_STORAGE
-            }
-        if (ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED) {
+        if (ContextCompat.checkSelfPermission(context, deviceAudioPermission()) != PackageManager.PERMISSION_GRANTED) {
             return@withContext emptyList()
         }
         val projection =

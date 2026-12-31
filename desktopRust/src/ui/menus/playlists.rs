@@ -299,7 +299,9 @@ impl Render for Playlists {
                     .when(tall, |el| el.flex_1())
                     .p(px(20.))
                     .flex()
-                    .justify_center()
+                    .flex_col()
+                    .items_center()
+                    .gap(px(6.))
                     .child(
                         Text::new(if all == 0 {
                             t!(no_playlist_found)
@@ -309,6 +311,13 @@ impl Render for Playlists {
                         .role(Role::LabelSmall)
                         .color(Theme::current(cx).sheet_colors().disabled),
                     )
+                    .when(all == 0 && !self.on_youtube && self.youtube.is_empty() && self.what.song().is_some(), |el| {
+                        el.child(
+                            Text::new(t!(playlist_youtube_sign_in_hint))
+                                .role(Role::LabelSmall)
+                                .color(Theme::current(cx).sheet_colors().disabled),
+                        )
+                    })
                     .into_any_element()
             } else {
                 div()

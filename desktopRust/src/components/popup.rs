@@ -226,11 +226,13 @@ impl RenderOnce for VolumePopup {
                             })
                             .on_change({
                                 let state = state.clone();
-                                move |value, _, cx| {
+                                let change = self.change.clone();
+                                move |value, w, cx| {
                                     state.update(cx, |s, cx| {
                                         s.drag = Some(value);
                                         s.update(cx);
-                                    })
+                                    });
+                                    change(value, w, cx);
                                 }
                             })
                             .on_release(move |value, w, cx| {
