@@ -53,6 +53,13 @@ class ImportViewModel(
 
     private var importJob: Job? = null
 
+    private val _markLiked = MutableStateFlow(false)
+    val markLiked: StateFlow<Boolean> = _markLiked.asStateFlow()
+
+    fun setMarkLiked(enabled: Boolean) {
+        _markLiked.value = enabled
+    }
+
     fun import(uri: Uri) {
         importJob?.cancel()
         importJob =
@@ -67,7 +74,7 @@ class ImportViewModel(
                         _importState.value = ImportProgress.Error(invalidFileMessage)
                         return@launch
                     }
-                importRepository.import(json, invalidFileMessage).collect { progress ->
+                importRepository.import(json, invalidFileMessage, markLiked = _markLiked.value).collect { progress ->
                     _importState.value = progress
                 }
             }

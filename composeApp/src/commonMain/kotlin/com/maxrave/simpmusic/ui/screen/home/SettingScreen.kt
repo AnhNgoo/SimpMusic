@@ -442,6 +442,10 @@ import simpmusic.composeapp.generated.resources.import_result_missing_list
 import simpmusic.composeapp.generated.resources.import_result_not_found
 import simpmusic.composeapp.generated.resources.desktop_own_volume
 import simpmusic.composeapp.generated.resources.desktop_own_volume_subtitle
+import simpmusic.composeapp.generated.resources.reset_appearance
+import simpmusic.composeapp.generated.resources.reset_appearance_description
+import simpmusic.composeapp.generated.resources.import_as_favorites
+import simpmusic.composeapp.generated.resources.import_as_favorites_subtitle
 import simpmusic.composeapp.generated.resources.import_result_skipped
 import simpmusic.composeapp.generated.resources.intro_login_to_discord
 import simpmusic.composeapp.generated.resources.intro_login_to_lastfm
@@ -805,6 +809,7 @@ fun SettingScreen(
     val liquidGlassTint by viewModel.liquidGlassTint.collectAsStateWithLifecycle()
     val scrollLongText by viewModel.titleMarquee.collectAsStateWithLifecycle()
     val ownVolume by viewModel.ownVolume.collectAsStateWithLifecycle()
+    val importMarkLiked by importViewModel.markLiked.collectAsStateWithLifecycle()
     val useSystemFont by viewModel.systemFont.collectAsStateWithLifecycle()
     val textSize by viewModel.textSize.collectAsStateWithLifecycle()
     val animatedLyricsBackground by viewModel.animatedLyricsBackground.collectAsStateWithLifecycle()
@@ -1368,6 +1373,12 @@ fun SettingScreen(
                             switch = (scrollLongText to { viewModel.setTitleMarquee(it) }),
                         )
                         SettingItem(
+                            title = stringResource(Res.string.reset_appearance),
+                            subtitle = stringResource(Res.string.reset_appearance_description),
+                            smallSubtitle = true,
+                            onClick = { viewModel.resetAppearanceToDefault() },
+                        )
+                        SettingItem(
                             title = stringResource(Res.string.use_system_font),
                             subtitle = stringResource(Res.string.use_system_font_description),
                             smallSubtitle = true,
@@ -1924,6 +1935,12 @@ fun SettingScreen(
                             switch = (ownVolume to { viewModel.setOwnVolume(it) }),
                         )
                     }
+                    SettingItem(
+                        title = stringResource(Res.string.import_as_favorites),
+                        subtitle = stringResource(Res.string.import_as_favorites_subtitle),
+                        smallSubtitle = true,
+                        switch = (importMarkLiked to { importViewModel.setMarkLiked(it) }),
+                    )
                     // Under Playback rather than Audio because that whole group sits inside an
                     // Android-only branch — "Open system equalizer" is an Android feature — and this
                     // one is on both platforms: mpv's `af` chain on Desktop, an AudioProcessor in the

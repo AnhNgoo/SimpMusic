@@ -1653,4 +1653,19 @@
     <string name="desktop_own_volume">Own app volume</string>
     <string name="desktop_own_volume_subtitle">Adjust volume inside AG Player without changing the Windows Volume Mixer</string>
     <string name="import_result_missing_list">Tracks not found:</string>
+    <string name="device_audio_tab">On device</string>
+    <string name="device_audio_refresh">Refresh</string>
+    <string name="device_audio_empty">No local audio files found (grant audio storage permission on Android, or place audio files in ~/Music on Desktop).</string>
+    <string name="flow_moods_title">Flow &amp; Mixes</string>
+    <string name="flow_mood_focus">Focus</string>
+    <string name="flow_mood_chill">Chill</string>
+    <string name="flow_mood_drive">Drive</string>
+    <string name="flow_mood_workout">Workout</string>
+    <string name="flow_mood_party">Party</string>
+    <string name="flow_mood_sleep">Sleep</string>
+    <string name="youlyplus">YouLyPlus</string>
+    <string name="import_as_favorites">Import into Favorites</string>
+    <string name="import_as_favorites_subtitle">Mark songs imported from playlist files as liked</string>
+    <string name="reset_appearance">Reset appearance</string>
+    <string name="reset_appearance_description">Restore font, text size, marquee, glass tint, and car accent color to defaults</string>
 </resources>

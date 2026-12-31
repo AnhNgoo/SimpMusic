@@ -97,6 +97,7 @@ import simpmusic.composeapp.generated.resources.lyrics_provider_lrc
 import simpmusic.composeapp.generated.resources.lyrics_provider_simpmusic
 import simpmusic.composeapp.generated.resources.lyrics_provider_youtube
 import simpmusic.composeapp.generated.resources.netease
+import simpmusic.composeapp.generated.resources.youlyplus
 import simpmusic.composeapp.generated.resources.offline_mode
 import simpmusic.composeapp.generated.resources.rich_synced
 import simpmusic.composeapp.generated.resources.spotify_lyrics_provider
@@ -417,5 +418,6 @@ private fun appleMusicLyricsProviderText(lyricsData: NowPlayingScreenData.Lyrics
         LyricsProvider.LRC_RED -> stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.lrc_red))
         LyricsProvider.KUGOU -> stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.kugou))
         LyricsProvider.NETEASE -> stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.netease))
+        LyricsProvider.YOULYPLUS -> stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.youlyplus))
         LyricsProvider.AI -> ""
     }

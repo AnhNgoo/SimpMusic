@@ -82,6 +82,7 @@ import simpmusic.composeapp.generated.resources.lrclib
 import simpmusic.composeapp.generated.resources.lyrics_sources
 import simpmusic.composeapp.generated.resources.lyrics_sources_off
 import simpmusic.composeapp.generated.resources.netease
+import simpmusic.composeapp.generated.resources.youlyplus
 import simpmusic.composeapp.generated.resources.prefer_word_by_word
 import simpmusic.composeapp.generated.resources.prefer_word_by_word_description
 import simpmusic.composeapp.generated.resources.rich_synced
@@ -259,6 +260,7 @@ fun LyricsSource.label(): String =
             LyricsSource.LRC_RED -> Res.string.lrc_red
             LyricsSource.KUGOU -> Res.string.kugou
             LyricsSource.NETEASE -> Res.string.netease
+            LyricsSource.YOULYPLUS -> Res.string.youlyplus
             LyricsSource.YOUTUBE -> Res.string.youtube_transcript
         },
     )

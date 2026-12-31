@@ -1635,4 +1635,19 @@
     <string name="desktop_own_volume">Âm lượng riêng trong ứng dụng</string>
     <string name="desktop_own_volume_subtitle">Chỉnh âm lượng riêng trong AG Player mà không thay đổi Windows Volume Mixer</string>
     <string name="import_result_missing_list">Các bài không tìm thấy:</string>
+    <string name="device_audio_tab">Trên máy</string>
+    <string name="device_audio_refresh">Làm mới</string>
+    <string name="device_audio_empty">Không tìm thấy file nhạc cục bộ (hãy cấp quyền đọc âm thanh trên Android, hoặc chép nhạc vào thư mục ~/Music trên Desktop).</string>
+    <string name="flow_moods_title">Dòng chảy tâm trạng</string>
+    <string name="flow_mood_focus">Tập trung</string>
+    <string name="flow_mood_chill">Thư giãn</string>
+    <string name="flow_mood_drive">Lái xe</string>
+    <string name="flow_mood_workout">Tập luyện</string>
+    <string name="flow_mood_party">Tiệc tùng</string>
+    <string name="flow_mood_sleep">Đi ngủ</string>
+    <string name="youlyplus">YouLyPlus</string>
+    <string name="import_as_favorites">Thêm vào Yêu thích khi nhập</string>
+    <string name="import_as_favorites_subtitle">Tự động đánh dấu thích các bài hát nhập từ tệp playlist</string>
+    <string name="reset_appearance">Khôi phục giao diện mặc định</string>
+    <string name="reset_appearance_description">Đưa font, cỡ chữ, chữ chạy, màu kính và màu nhấn xe về mặc định</string>
 </resources>

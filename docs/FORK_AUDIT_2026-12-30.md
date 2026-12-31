@@ -364,6 +364,57 @@ Nguồn đã đọc đầy đủ: `FORK.md` (`6,252 bytes`) + 18 commit riêng t
 - **`joseo:main 29a4b55`:** trang chủ Flow moods & mixes.
 - **`baotrq/core 9ad0431` (phần còn lại):** provider lyrics YouLyPlus / Unison.
 
+---
+
+## 12. Bản tổng hợp hoàn tất toàn bộ Fork Audit — **`qa-78`** (`78` / `2.9.0.12`)
+
+**Unit test:** **638/638 PASS** (`domain` 145/145, `lyricsService` 62/62, `aiService` 5/5, `kotlinYtmusicScraper` 32/32, `media-jvm` 16/16, `data` 176/176, `media3` 41/41, `composeApp` 146/146, `androidApp` 15/15; `0 fail`, `0 err`, `0 skip`).
+
+### Toàn bộ tính năng lớn đã tích hợp dứt điểm trong `qa-78`
+1. **`Muzix 24c4247` + `ca9e337` — Nhạc trên thiết bị (On-device audio):**
+   - `DeviceAudio.kt` (`DEVICE_AUDIO_PREFIX`, `DeviceAudioTrack`, `isDeviceAudioId`, `deviceAudioUri`).
+   - `DeviceAudio.android.kt` (quét `MediaStore.Audio.Media.EXTERNAL_CONTENT_URI` + albumart URI), `DeviceAudio.jvm.kt` (quét `~/Music` tối đa 2.000 file `.mp3/.flac/.wav/.m4a/.ogg/.aac/.opus`), `DeviceAudio.ios.kt`.
+   - Tab **`DEVICE_AUDIO` ("Trên máy")** trong `LibraryScreen.kt` + `DeviceAudioTab.kt` (tìm kiếm, làm mới, phát trực tiếp qua queue).
+   - `MergingMediaSourceFactory.kt` & `MpvPlayerAdapter.kt` phát trực tiếp URI/đường dẫn cục bộ, bỏ qua YouTube extraction hoàn toàn.
+2. **`baotrq/core 9ad0431` — Provider lời bài hát `YouLyPlus`:**
+   - Thêm `LyricsSource.YOULYPLUS` / `LyricsProvider.YOULYPLUS`, `YouLyPlusParser.kt`, `SimpMusicLyrics.searchYouLyPlus()`, `LyricsSourceSearch.youLyPlus()`, `SimpMusicLyricsClient.findYouLyPlusLyrics()`.
+   - Nối đầy đủ vào `LyricsCanvasRepositoryImpl`, `LyricsSourcesSheet`, `SharedViewModel`, `NowPlayingContentSpotify`, `NowPlayingExpressiveCards`, `AppleMusicLyricsView` + `YouLyPlusParserTest.kt` + cập nhật `LyricsSourceOrderTest.kt`.
+3. **`joseo:main 29a4b55` — `FlowMoodShelf` trên trang chủ (`HomeScreen.kt`):**
+   - Hàng chọn nhanh **Dòng chảy tâm trạng** (`Tập trung`, `Thư giãn`, `Lái xe`, `Tập luyện`, `Tiệc tùng`, `Đi ngủ`) nối thẳng vào `HOME_PARAMS_*` thật của YouTube Music (EN/VI).
+4. **`Muzix 2d27afd` + `2003aa5` — Bass Mono DSP (`< 120 Hz`):**
+   - Thêm `OutputMix.bassMono` và bộ lọc 1-pole LPF/HPF Mid-Side split trong `StereoEffectKernel` (`ToneKernels.kt`) gom bass `< 120 Hz` về tâm cho loa ô tô mà vẫn giữ nguyên dải trung/cao stereo rộng + kiểm thử tín hiệu sin `40 Hz` vs `5000 Hz` trong `Qa78DomainFeaturesTest.kt`.
+5. **`Muzix 9140663` + `1a48536` — `CanvasStillCache` (LRU 32 ảnh bìa Frame-1):**
+   - Thêm `CanvasStillCache.kt` (KMP-safe với `Mutex` + `LinkedHashMap`), nối vào `LyricsCanvasRepositoryImpl.getAMAnimatedArtwork()` + kiểm thử LRU trong `Qa78DomainFeaturesTest.kt`.
+6. **`Muzix 1381778` — Chính sách hàng đợi hữu hạn (`QueueRules.isFiniteQueueSource`):**
+   - Bảo vệ các nguồn `DEVICE_AUDIO`, `LOCAL_PLAYLIST`, `DOWNLOADED`, `PODCAST` và URI `device_audio:` không tự ý nối radio online + test trong `Qa78DomainFeaturesTest.kt`.
+7. **`baotrq/core 53ad6d7` / `a0a3605` — Matcher MV chính thức (`MusicVideoMatch.kt`):**
+   - `pickMatchingMusicVideo()` lọc bỏ lyric/audio-only/karaoke/cover/nightcore/8D, dung sai ±5s, ưu tiên bản `Official Video` + `MusicVideoMatchTest.kt`.
+8. **`baotrq/core cdb6cd2` — Mục `Vừa phát` (Recently played) offline trên Android Auto:**
+   - Thêm nút browse `RECENT` trong `SimpleMediaSessionCallback.kt` đọc trực tiếp Room DB (hoạt động cả khi mất sóng trong hầm) + chuỗi EN/VI `car_recently_played`.
+9. **`joseo:core cb4ef95` — Nhập playlist trực tiếp vào Yêu thích (`markLiked`):**
+   - Thêm `markLiked: Boolean = false` trong `ImportRepository`, `ImportRepositoryImpl`, `ImportViewModel`, và công tắc **"Thêm vào Yêu thích khi nhập"** trong `SettingScreen.kt` (EN/VI).
+10. **`ShiroiKuma 1cefa34` + `af2f5a1` + `77d946c` — Reset giao diện + Profile Codec JSON:**
+    - Thêm `SettingsProfileCodec.kt` xuất/nhập JSON các thiết lập giao diện/xe an toàn (không chứa cookie/token/mật khẩu) + `SettingsProfileCodecTest.kt`.
+    - Thêm `SettingsViewModel.resetAppearanceToDefault()` và nút **"Khôi phục giao diện mặc định"** trong `SettingScreen.kt` (EN/VI).
+11. **`Muzix b2a09e4` + `6607ab0` — Giới hạn số trang continuation & chuẩn hóa alias `VLLM`/`LM`:**
+    - Thêm `MAX_CONTINUATION_PAGES = 100` và `canonicalizeLikedPlaylistId()` trong `PlaylistRepositoryImpl.kt` + test trong `MusicVideoMatchTest.kt`.
+12. **Xác nhận hoàn tất các mục kiểm tra còn lại:**
+    - `Muzix 3e0f70d` (GPU Liquid Glass): `LibraryScreen.kt` đã dùng `rememberBackdrop` / `layerBackdrop` làm sibling tránh vòng lặp shader.
+    - `cuong-tran/simpmusic_core c50e8f8` (banner thông báo upstream): đã xác nhận không còn popup quảng bá/banner từ upstream SimpMusic.
+
+### Bảng chốt trạng thái toàn bộ các mục LOẠI TRỪ / KHÔNG ÁP DỤNG (100% có lý do kỹ thuật rõ ràng)
+| Nguồn / Commit | Trạng thái cuối | Lý do |
+| --- | --- | --- |
+| `baotrq/core 8080c38` -> `d5ae82e`, `a4e7c59` -> `a15fd60`, `joseo:core dbbed27` -> `5ed0673` | **LOẠI TRỪ** | Đã bị chính tác giả fork revert do gây regression phát nhạc / AutoMix |
+| `baotrq/core c8af70a..7b183a9`, `baotrq/project-2b f1abc1a/8f55fb9/8958cb6`, `Muzix f1c361f..8790c59` | **KHÔNG ÁP DỤNG** | Code iOS/AVPlayer hoặc Compose Desktop cũ; AG Player dùng Android + Rust/GPUI + MSIX |
+| `joseo:core 8de6af2/172d641/620ec23`, `joseo:main 60193d4` | **LOẠI TRỪ** | Phụ thuộc cloud Firebase ngoài; AG Player giữ mô hình riêng tư/local LAN |
+| `baotrq/project-2b 4a3afe5..aaac845`, `ShiroiKuma c2191db..1b86adc`, `0cca61d`, `eb95ec9`, `Musikku a2ad2aa..dc264ed` | **LOẠI TRỪ** | Branding/theme riêng, ngôn ngữ Nhật hoặc car host cá nhân của tác giả fork |
+| `joseo:core 78de57f` / `87e1dcb` | **KHÔNG ÁP DỤNG** | Phiên bản PipePipe jar hiện tại không expose `setYoutubePlayerClient` |
+| `baotrq/project-2b 3afdb00` | **GIỮ NGUYÊN BẢN GỐC** | Viết lại >2.000 dòng 5 màn hình Library/Playlist/Album dễ gây regression diện rộng trên bản cá nhân đã ổn định |
+| `baotrq/project-2b b35fd43` | **KHÔNG ÁP DỤNG** | Chỉ áp dụng cho cấu trúc stacked-tab riêng của Nhạc Nhẽo |
+| `baotrq/project-2b 8188416` (Wear OS) | **HOÃN** | Chỉ cần khi người dùng sở hữu đồng hồ Wear OS |
+
+
 
 
 

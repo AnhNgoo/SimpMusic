@@ -44,6 +44,7 @@ import com.maxrave.domain.data.player.NightLevel
 import com.maxrave.domain.data.player.OutputMix
 import com.maxrave.domain.data.player.ReverbPreset
 import com.maxrave.domain.extension.toNetScapeString
+import com.maxrave.domain.manager.CarPrefs
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DesktopAudioPrefs
 import com.maxrave.domain.manager.NetworkPrefs
@@ -1075,6 +1076,17 @@ class SettingsViewModel(
     fun setOwnVolume(enabled: Boolean) {
         viewModelScope.launch {
             dataStoreManager.putString(DesktopAudioPrefs.OWN_VOLUME, if (enabled) DataStoreManager.TRUE else DataStoreManager.FALSE)
+        }
+    }
+
+    /** Restores appearance and car-screen accent customizations to stock defaults (ShiroiKuma 77d946c). */
+    fun resetAppearanceToDefault() {
+        viewModelScope.launch {
+            dataStoreManager.putString(TITLE_MARQUEE_KEY, DataStoreManager.TRUE)
+            dataStoreManager.putString(SYSTEM_FONT_KEY, DataStoreManager.FALSE)
+            dataStoreManager.putString(TEXT_SIZE_KEY, "")
+            dataStoreManager.putString(LIQUID_GLASS_TINT_KEY, "")
+            dataStoreManager.putString(CarPrefs.ACCENT_THEME, "cyan")
         }
     }
 

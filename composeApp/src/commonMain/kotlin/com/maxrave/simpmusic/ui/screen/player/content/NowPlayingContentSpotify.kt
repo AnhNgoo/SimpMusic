@@ -197,6 +197,7 @@ import simpmusic.composeapp.generated.resources.lyrics_provider_lrc
 import simpmusic.composeapp.generated.resources.lyrics_provider_simpmusic
 import simpmusic.composeapp.generated.resources.lyrics_provider_youtube
 import simpmusic.composeapp.generated.resources.netease
+import simpmusic.composeapp.generated.resources.youlyplus
 import simpmusic.composeapp.generated.resources.now_playing_upper
 import simpmusic.composeapp.generated.resources.offline_mode
 import simpmusic.composeapp.generated.resources.playing_on_device
@@ -1494,6 +1495,10 @@ fun NowPlayingContentSpotify(
 
                                                     LyricsProvider.NETEASE -> {
                                                         stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.netease))
+                                                    }
+
+                                                    LyricsProvider.YOULYPLUS -> {
+                                                        stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.youlyplus))
                                                     }
 
                                                     else -> {

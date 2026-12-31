@@ -92,6 +92,7 @@ import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
 import com.maxrave.simpmusic.ui.component.Chip
 import com.maxrave.simpmusic.ui.component.CreateLocalPlaylistSheet
+import com.maxrave.simpmusic.ui.component.DeviceAudioTab
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.GridLibraryPlaylist
 import com.maxrave.simpmusic.ui.component.LibraryItem
@@ -127,6 +128,7 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.chart
+import simpmusic.composeapp.generated.resources.device_audio_tab
 import simpmusic.composeapp.generated.resources.downloaded_playlists
 import simpmusic.composeapp.generated.resources.favorite_playlists
 import simpmusic.composeapp.generated.resources.favorite_podcasts
@@ -246,6 +248,8 @@ fun LibraryScreen(
             LibraryChipType.DOWNLOADED_PLAYLIST -> {
                 viewModel.getDownloadedPlaylist()
             }
+
+            LibraryChipType.DEVICE_AUDIO -> Unit
 
             LibraryChipType.FAVORITE_PODCAST -> {
                 viewModel.getFavoritePodcasts()
@@ -432,6 +436,12 @@ fun LibraryScreen(
                 }
             }
 
+            LibraryChipType.DEVICE_AUDIO -> {
+                DeviceAudioTab(
+                    contentPadding = innerPadding.copy(top = topAppBarHeight, bottom = DesktopMiniPlayerClearance),
+                )
+            }
+
             LibraryChipType.FAVORITE_PODCAST -> {
                 GridLibraryPlaylist(
                     navController,
@@ -584,6 +594,7 @@ fun LibraryScreen(
                                 LibraryChipType.LOCAL_PLAYLIST -> stringResource(Res.string.your_playlists)
                                 LibraryChipType.FAVORITE_PLAYLIST -> stringResource(Res.string.favorite_playlists)
                                 LibraryChipType.DOWNLOADED_PLAYLIST -> stringResource(Res.string.downloaded_playlists)
+                                LibraryChipType.DEVICE_AUDIO -> stringResource(Res.string.device_audio_tab)
                                 LibraryChipType.FAVORITE_PODCAST -> stringResource(Res.string.favorite_podcasts)
                                 LibraryChipType.CHART -> stringResource(Res.string.simpmusic_charts)
                                 LibraryChipType.WRAPPED -> stringResource(Res.string.wrapped)

@@ -148,6 +148,7 @@ import simpmusic.composeapp.generated.resources.lyrics_provider_lrc
 import simpmusic.composeapp.generated.resources.lyrics_provider_simpmusic
 import simpmusic.composeapp.generated.resources.lyrics_provider_youtube
 import simpmusic.composeapp.generated.resources.netease
+import simpmusic.composeapp.generated.resources.youlyplus
 import simpmusic.composeapp.generated.resources.offline_mode
 import simpmusic.composeapp.generated.resources.published_at
 import simpmusic.composeapp.generated.resources.rate_lyrics
@@ -767,6 +768,10 @@ internal fun ExpressiveBelowTheFold(
 
                                     LyricsProvider.NETEASE -> {
                                         stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.netease))
+                                    }
+
+                                    LyricsProvider.YOULYPLUS -> {
+                                        stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.youlyplus))
                                     }
 
                                     else -> {

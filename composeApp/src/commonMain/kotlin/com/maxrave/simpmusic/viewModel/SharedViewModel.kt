@@ -2877,6 +2877,7 @@ enum class LyricsProvider {
     LRC_RED,
     KUGOU,
     NETEASE,
+    YOULYPLUS,
     AI,
     OFFLINE,
 }
@@ -2891,6 +2892,7 @@ val LyricsSource.provider: LyricsProvider
             LyricsSource.LRC_RED -> LyricsProvider.LRC_RED
             LyricsSource.KUGOU -> LyricsProvider.KUGOU
             LyricsSource.NETEASE -> LyricsProvider.NETEASE
+            LyricsSource.YOULYPLUS -> LyricsProvider.YOULYPLUS
             LyricsSource.YOUTUBE -> LyricsProvider.YOUTUBE
         }
 
