@@ -22,6 +22,7 @@ package com.maxrave.simpmusic.ui.screen.player.content
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -30,10 +31,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import kotlinx.coroutines.launch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -379,177 +382,253 @@ private val COVERS_WIDTH = PARTED_X + COVER_SIZE
  * Apple Music AutoMix. Driven by the real audio blend [progress] (0f..1f) so the two covers split
  * apart, exchange glowing colour sparks, and zoom the incoming cover smoothly back to full size.
  */
+/**
+ * Dual-cover crossfade deck adapted from Nhac Nheo (`baotrq/project-2b`, GPL-3.0,
+ * `AppleMusicCrossfadeDeck.kt`).
+ *
+ * Uses two independent silky-smooth animation curves (no choppy backend stepping and NO opaque box):
+ *  - `deck`: 0 -> 1 in 650ms (FastOutSlowInEasing) shrinks outgoing from full artwork to left slot
+ *            while sliding incoming from the right; exits 1 -> 0 in 750ms pushing outgoing off left
+ *            while incoming grows smoothly back to fill the exact artwork rectangle.
+ *  - `mix`:  0 -> 1 in 8000ms (LinearOutSlowInEasing) dims outgoing and lifts incoming.
+ *  - 40 glowing radial bokeh particles flow underneath both covers from outgoing's edge to incoming's,
+ *    driven by a continuous monotonic `withFrameNanos` clock.
+ */
 @Composable
 internal fun CrossfadeHeroOverlay(
     enabled: Boolean,
     crossfading: Boolean,
-    progress: Float,
+    @Suppress("UNUSED_PARAMETER") progress: Float,
     outgoingCover: String?,
     incomingCover: String?,
     accentColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    if (!enabled || !crossfading || outgoingCover.isNullOrBlank() || incomingCover.isNullOrBlank()) return
-    // Smoothly interpolate discrete player progress updates into continuous 60-120fps motion.
-    val smoothProgress by
-        animateFloatAsState(
-            targetValue = progress.coerceIn(0f, 1f),
-            animationSpec = tween(durationMillis = 150, easing = LinearEasing),
-            label = "crossfadeHeroSmooth",
-        )
-    // Continuous wall-clock phase drives light ribbon & bokeh particles so they never stutter.
-    val flowPhase by
-        rememberInfiniteTransition(label = "crossfadeHeroFlow").animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(durationMillis = 2400, easing = LinearEasing)),
-            label = "crossfadeHeroFlowPhase",
-        )
-    val p = smoothProgress.coerceIn(0f, 1f)
-    // Continuous choreography: smooth open (0..0.24), hold/blend (0.24..0.72), settle to full cover (0.72..1.0).
-    val split =
-        when {
-            p < 0.24f -> FastOutSlowInEasing.transform(p / 0.24f)
-            p > 0.72f -> FastOutSlowInEasing.transform(((1f - p) / 0.28f).coerceIn(0f, 1f))
-            else -> 1f
-        }
-    val settle = if (p > 0.72f) FastOutSlowInEasing.transform(((p - 0.72f) / 0.28f).coerceIn(0f, 1f)) else 0f
-    val scrimAlpha =
-        when {
-            p < 0.10f -> FastOutSlowInEasing.transform(p / 0.10f)
-            p > 0.90f -> FastOutSlowInEasing.transform(((1f - p) / 0.10f).coerceIn(0f, 1f))
-            else -> 1f
-        }
-    val outgoingAlpha = (1f - ((p - 0.42f) / 0.42f).coerceIn(0f, 1f)).coerceIn(0f, 1f)
-    val incomingAlpha = (0.35f + 0.65f * FastOutSlowInEasing.transform((p / 0.72f).coerceIn(0f, 1f))).coerceIn(0f, 1f)
-    val glowAlpha = (split * 0.92f).coerceIn(0f, 0.92f)
-    val light = remember(accentColor) { accentColor.toLight() }
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
+    val deck = remember { androidx.compose.animation.core.Animatable(0f) }
+    val mix = remember { androidx.compose.animation.core.Animatable(0f) }
+    var exiting by remember { mutableStateOf(false) }
+    var heldOut by remember { mutableStateOf<String?>(null) }
+    var heldIn by remember { mutableStateOf<String?>(null) }
 
-    androidx.compose.foundation.layout.BoxWithConstraints(
-        modifier =
-            modifier
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
-                .graphicsLayer { alpha = scrimAlpha },
-        contentAlignment = Alignment.Center,
-    ) {
-        val heroW = maxWidth
-        val heroSize = minOf(maxWidth, maxHeight)
-        val outScale = androidx.compose.ui.util.lerp(0.98f, 0.56f, split) * androidx.compose.ui.util.lerp(1f, 0.88f, settle)
-        val inScale = androidx.compose.ui.util.lerp(0.56f, 0.98f, settle)
-        val spreadX = heroW * 0.23f * split
+    LaunchedEffect(enabled, crossfading, outgoingCover, incomingCover) {
+        if (enabled && crossfading && !outgoingCover.isNullOrBlank() && !incomingCover.isNullOrBlank()) {
+            heldOut = outgoingCover
+            heldIn = incomingCover
+            exiting = false
+            mix.snapTo(0f)
+            kotlinx.coroutines.coroutineScope {
+                launch {
+                    deck.animateTo(
+                        1f,
+                        tween(durationMillis = 650, easing = FastOutSlowInEasing),
+                    )
+                }
+                launch {
+                    mix.animateTo(
+                        1f,
+                        tween(durationMillis = 8_000, easing = LinearOutSlowInEasing),
+                    )
+                }
+            }
+        } else if (deck.value > 0f && heldOut != null && heldIn != null) {
+            exiting = true
+            kotlinx.coroutines.coroutineScope {
+                launch { mix.animateTo(1f, tween(durationMillis = 375)) }
+                launch {
+                    deck.animateTo(
+                        0f,
+                        tween(durationMillis = 750, easing = FastOutSlowInEasing),
+                    )
+                }
+            }
+            exiting = false
+            heldOut = null
+            heldIn = null
+        }
+    }
 
-        // Seamless ambient backdrop blending outgoing tint into dark glass (no hard box pop).
-        androidx.compose.foundation.Canvas(modifier = Modifier.matchParentSize()) {
-            drawRect(color = Color(0xFF0A0A10).copy(alpha = 0.94f))
-            drawRect(
-                brush =
-                    Brush.radialGradient(
-                        colors = listOf(accentColor.copy(alpha = 0.42f * split), Color.Transparent),
-                        center = Offset(size.width * 0.28f, size.height * 0.5f),
-                        radius = size.maxDimension * 0.60f,
-                    ),
-            )
-            drawRect(
-                brush =
-                    Brush.radialGradient(
-                        colors = listOf(light.copy(alpha = 0.34f * split), Color.Transparent),
-                        center = Offset(size.width * 0.72f, size.height * 0.5f),
-                        radius = size.maxDimension * 0.60f,
-                    ),
-            )
+    val activeOut = heldOut
+    val activeIn = heldIn
+    if (!enabled || (deck.value <= 0f && !deck.isRunning) || activeOut.isNullOrBlank() || activeIn.isNullOrBlank()) {
+        return
+    }
+
+    // Deterministic 40-particle traits (exact Nhac Nheo seed & ranges).
+    val particles =
+        remember {
+            val random = kotlin.random.Random(0x51A7)
+            List(40) {
+                FloatArray(7) { idx ->
+                    when (idx) {
+                        0 -> random.nextFloat() * 2f - 1f // from Y (-1..1)
+                        1 -> random.nextFloat() * 2f - 1f // to Y (-1..1)
+                        2 -> random.nextFloat() * 2f - 1f // lane bow (-1..1)
+                        3 -> 0.28f + random.nextFloat() * 0.30f // speed
+                        4 -> random.nextFloat() // phase
+                        5 -> 0.6f + random.nextFloat() * 0.8f // size mult
+                        else -> random.nextFloat() * 2f * kotlin.math.PI.toFloat() // wobble
+                    }
+                }
+            }
+        }
+    var seconds by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        val start = androidx.compose.runtime.withFrameNanos { it }
+        while (true) {
+            androidx.compose.runtime.withFrameNanos {
+                seconds = (it - start) / 1_000_000_000f
+            }
+        }
+    }
+
+    val density = LocalDensity.current
+    val cornerPx = with(density) { 14.dp.toPx() }
+    val shadowPx = with(density) { 18.dp.toPx() }
+    val fromGlow = remember(accentColor) { lerp(accentColor, Color.White, 0.30f) }
+    val toGlow = remember(accentColor) { lerp(accentColor.toLight(), Color.White, 0.35f) }
+
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier = modifier) {
+        val w = with(density) { maxWidth.toPx() }
+        val h = with(density) { maxHeight.toPx() }
+        val full = androidx.compose.ui.geometry.Rect(0f, 0f, w, h)
+        val size = minOf(h * 0.78f, w * 0.36f)
+        val gap = w * 0.16f
+        val cy = h / 2f
+        val leftCx = w / 2f - (size + gap) / 2f
+        val rightCx = w / 2f + (size + gap) / 2f
+
+        fun slot(
+            cx: Float,
+            scale: Float,
+        ): androidx.compose.ui.geometry.Rect {
+            val s = size * scale
+            return androidx.compose.ui.geometry.Rect(cx - s / 2f, cy - s / 2f, cx + s / 2f, cy + s / 2f)
         }
 
-        // Silky energy ribbon + 8 continuously flowing bokeh sparks connecting both covers.
+        val d = deck.value
+        val m = mix.value
+        val leftTarget = slot(leftCx, 1f - 0.12f * m)
+        val leftRect =
+            if (!exiting) {
+                androidx.compose.ui.geometry.lerp(full, leftTarget, d)
+            } else {
+                leftTarget.translate(-(leftTarget.right + size * 0.2f) * (1f - d), 0f)
+            }
+        val rightTarget = slot(rightCx, 0.90f + 0.10f * m)
+        val rightRect =
+            if (!exiting) {
+                rightTarget.translate((w - rightTarget.left + size * 0.2f) * (1f - d), 0f)
+            } else {
+                androidx.compose.ui.geometry.lerp(full, rightTarget, d)
+            }
+
+        // Particles drawn UNDERNEATH both covers so they pour out from left and sink behind right.
         androidx.compose.foundation.Canvas(
             modifier =
                 Modifier
-                    .size(width = heroW, height = heroSize * 0.72f)
-                    .graphicsLayer { alpha = glowAlpha },
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = d * d },
         ) {
-            val cy = size.height / 2f
-            val leftX = size.width * 0.26f
-            val rightX = size.width * 0.74f
-            // Wide soft aura.
-            drawRect(
-                brush =
-                    Brush.horizontalGradient(
-                        colors = listOf(Color.Transparent, accentColor.copy(alpha = 0.38f), light.copy(alpha = 0.60f), accentColor.copy(alpha = 0.32f), Color.Transparent),
-                        startX = leftX - 48f,
-                        endX = rightX + 48f,
-                    ),
-                topLeft = Offset(0f, cy - size.height * 0.22f),
-                size = Size(size.width, size.height * 0.44f),
-            )
-            // Bright flowing core streak.
-            drawRect(
-                brush =
-                    Brush.horizontalGradient(
-                        colors = listOf(Color.Transparent, light.copy(alpha = 0.55f), Color.White.copy(alpha = 0.75f), light.copy(alpha = 0.45f), Color.Transparent),
-                        startX = leftX,
-                        endX = rightX,
-                    ),
-                topLeft = Offset(0f, cy - 3.5f * density),
-                size = Size(size.width, 7f * density),
-            )
-            for (i in 0 until 8) {
-                val phase = (flowPhase + i * 0.125f) % 1f
-                val sx = leftX + (rightX - leftX) * phase
-                val wave = kotlin.math.sin((phase * kotlin.math.PI).toFloat())
-                val sy = cy + kotlin.math.sin(((phase * 2.2f + i * 0.7f) * kotlin.math.PI).toFloat()) * (size.height * 0.16f)
-                val radius = (3f + 7f * wave) * density
+            val startX = leftRect.right - leftRect.width * 0.25f
+            val endX = rightRect.left + rightRect.width * 0.25f
+            if (endX <= startX) return@Canvas
+            val fromHalf = leftRect.height * 0.48f
+            val toHalf = rightRect.height * 0.48f
+            val bowHeight = minOf(leftRect.height, rightRect.height) * 0.35f
+            val baseRadius = 2.6.dp.toPx()
+            val time = seconds * (1f + 0.6f * m)
+            for (pt in particles) {
+                val t = ((pt[4] + time * pt[3]) % 1f)
+                val x = startX + (endX - startX) * t
+                val bow = kotlin.math.sin(kotlin.math.PI * t).toFloat()
+                val y0 = leftRect.center.y + pt[0] * fromHalf
+                val y1 = rightRect.center.y + pt[1] * toHalf
+                val y = y0 + (y1 - y0) * t + pt[2] * bowHeight * bow + kotlin.math.sin(pt[6] + time * 3f) * 3.dp.toPx() * bow
+                val fade = minOf(1f, bow * 2.2f)
+                val c = lerp(fromGlow, toGlow, t)
+                val r = baseRadius * pt[5]
                 drawCircle(
-                    color = lerp(accentColor, Color.White, 0.35f + 0.55f * wave).copy(alpha = (0.28f + 0.68f * wave) * glowAlpha),
-                    radius = radius,
-                    center = Offset(sx, sy),
+                    brush =
+                        Brush.radialGradient(
+                            0f to c.copy(alpha = 0.45f * fade),
+                            1f to Color.Transparent,
+                            center = Offset(x, y),
+                            radius = r * 4f,
+                        ),
+                    radius = r * 4f,
+                    center = Offset(x, y),
+                )
+                drawCircle(
+                    color = lerp(c, Color.White, 0.55f).copy(alpha = fade),
+                    radius = r,
+                    center = Offset(x, y),
                 )
             }
         }
 
-        // Outgoing cover (glides smoothly left & shrinks gently).
+        val outDim = 1f - 0.45f * m
         AsyncImage(
             model =
                 ImageRequest
                     .Builder(LocalPlatformContext.current)
-                    .data(outgoingCover)
+                    .data(activeOut)
                     .diskCachePolicy(CachePolicy.ENABLED)
-                    .diskCacheKey(outgoingCover + "BIGGER")
+                    .diskCacheKey(activeOut + "BIGGER")
                     .build(),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier =
                 Modifier
-                    .size(heroSize)
-                    .graphicsLayer {
-                        scaleX = outScale
-                        scaleY = outScale
-                        translationX = -spreadX.toPx()
-                        alpha = outgoingAlpha
-                        rotationZ = -5f * split
-                    }.clip(shape),
+                    .layout { measurable, constraints ->
+                        val p =
+                            measurable.measure(
+                                androidx.compose.ui.unit.Constraints.fixed(
+                                    kotlin.math.max(1, leftRect.width.toInt()),
+                                    kotlin.math.max(1, leftRect.height.toInt()),
+                                ),
+                            )
+                        layout(constraints.maxWidth, constraints.maxHeight) {
+                            p.place(leftRect.left.toInt(), leftRect.top.toInt())
+                        }
+                    }.graphicsLayer {
+                        shadowElevation = shadowPx * d
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(cornerPx * d)
+                        clip = true
+                        rotationZ = -3f * d
+                        alpha = if (exiting) outDim * d else outDim
+                    },
         )
 
-        // Incoming cover (glides from right & zooms smoothly to full centre).
         AsyncImage(
             model =
                 ImageRequest
                     .Builder(LocalPlatformContext.current)
-                    .data(incomingCover)
+                    .data(activeIn)
                     .diskCachePolicy(CachePolicy.ENABLED)
-                    .diskCacheKey(incomingCover + "BIGGER")
+                    .diskCacheKey(activeIn + "BIGGER")
                     .build(),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier =
                 Modifier
-                    .size(heroSize)
-                    .graphicsLayer {
-                        scaleX = inScale
-                        scaleY = inScale
-                        translationX = spreadX.toPx()
-                        alpha = incomingAlpha
-                        rotationZ = 5f * split * (1f - settle)
-                    }.clip(shape),
+                    .layout { measurable, constraints ->
+                        val p =
+                            measurable.measure(
+                                androidx.compose.ui.unit.Constraints.fixed(
+                                    kotlin.math.max(1, rightRect.width.toInt()),
+                                    kotlin.math.max(1, rightRect.height.toInt()),
+                                ),
+                            )
+                        layout(constraints.maxWidth, constraints.maxHeight) {
+                            p.place(rightRect.left.toInt(), rightRect.top.toInt())
+                        }
+                    }.graphicsLayer {
+                        shadowElevation = shadowPx * d
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(cornerPx * d)
+                        clip = true
+                        rotationZ = 3f * d
+                        alpha = if (exiting) 1f else d.coerceAtLeast(0.001f)
+                    },
         )
     }
 }

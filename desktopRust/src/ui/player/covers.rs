@@ -60,18 +60,267 @@ impl Covers {
 
 use super::NowPlaying;
 use crate::{
-    artwork::Picture,
-    components::now_playing::backdrop_color,
+    artwork::{Lean, Picture},
     models::settings::keys,
-    theme::{metrics::ARTWORK_RADIUS, motion::tween},
+    theme::{color::lerp, motion::fast_out_slow_in},
     ui::session,
 };
-use gpui_kit::{base::motion::transition, prelude::*, *};
-use std::time::{SystemTime, UNIX_EPOCH};
+use gpui_kit::{prelude::*, *};
+use std::time::Instant;
 
-/// Shared 60fps dual-cover crossfade stage inspired by Nhac Nheo (baotrq/project-2b) and Apple Music AutoMix.
-/// Smoothly interpolates discrete SSE audio progress updates with `transition()` and drives continuous bokeh
-/// sparks via `window.request_animation_frame()` while active.
+const DECK_IN_S: f32 = 0.65;
+const DECK_OUT_S: f32 = 0.75;
+const MIX_DRIFT_S: f32 = 8.0;
+const PARTICLE_COUNT: usize = 40;
+const TILT_DEGREES: f32 = 3.0;
+const COVER_CORNER: f32 = 14.0;
+
+#[derive(Clone, Copy)]
+struct Particle {
+    from: f32,
+    to: f32,
+    lane: f32,
+    speed: f32,
+    phase: f32,
+    size: f32,
+    wobble: f32,
+}
+
+fn deterministic_particles() -> [Particle; PARTICLE_COUNT] {
+    let mut seed: u64 = 0x51A7_9E37_79B9_7F4A;
+    let mut next = || -> f32 {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((seed >> 40) as u32) as f32 / ((1u32 << 24) as f32)
+    };
+    std::array::from_fn(|_| Particle {
+        from: next() * 2. - 1.,
+        to: next() * 2. - 1.,
+        lane: next() * 2. - 1.,
+        speed: 0.28 + next() * 0.30,
+        phase: next(),
+        size: 0.6 + next() * 0.8,
+        wobble: next() * std::f32::consts::TAU,
+    })
+}
+
+#[derive(Clone, Copy, Debug)]
+struct DeckClock {
+    active: bool,
+    exiting: bool,
+    started_at: Instant,
+    clock_origin: Instant,
+}
+
+impl Default for DeckClock {
+    fn default() -> Self {
+        let now = Instant::now();
+        Self {
+            active: false,
+            exiting: false,
+            started_at: now,
+            clock_origin: now,
+        }
+    }
+}
+
+/// Pure geometry + animation frame helper (exposed for headless video preview verification).
+pub fn nhac_nheo_deck(
+    outgoing: String,
+    incoming: String,
+    from_color: Hsla,
+    to_color: Hsla,
+    deck_t: f32,
+    mix_t: f32,
+    exiting: bool,
+    seconds: f32,
+    width: f32,
+    height: f32,
+    art: Entity<crate::artwork::Artwork>,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let d = deck_t.clamp(0., 1.);
+    let m = mix_t.clamp(0., 1.);
+    let w = width.max(160.);
+    let h = height.max(160.);
+    let card_base = (h * 0.78).min(w * 0.36);
+    let gap = w * 0.16;
+    let cy = h / 2.;
+    let left_cx = w / 2. - (card_base + gap) / 2.;
+    let right_cx = w / 2. + (card_base + gap) / 2.;
+
+    let lerp_f = |a: f32, b: f32, t: f32| a + (b - a) * t;
+    let slot = |cx_f: f32, scale: f32| -> (f32, f32, f32) {
+        let s = card_base * scale;
+        (cx_f - s / 2., cy - s / 2., s)
+    };
+    let (lt_x, lt_y, lt_s) = slot(left_cx, 1. - 0.12 * m);
+    let (l_x, l_y, l_s) = if !exiting {
+        (lerp_f(0., lt_x, d), lerp_f(0., lt_y, d), lerp_f(w.min(h), lt_s, d))
+    } else {
+        let shift = -(lt_x + lt_s + card_base * 0.2) * (1. - d);
+        (lt_x + shift, lt_y, lt_s)
+    };
+
+    let (rt_x, rt_y, rt_s) = slot(right_cx, 0.90 + 0.10 * m);
+    let (r_x, r_y, r_s) = if !exiting {
+        let shift = (w - rt_x + card_base * 0.2) * (1. - d);
+        (rt_x + shift, rt_y, rt_s)
+    } else {
+        (lerp_f(0., rt_x, d), lerp_f(0., rt_y, d), lerp_f(w.min(h), rt_s, d))
+    };
+
+    let out_dim = 1. - 0.45 * m;
+    let out_alpha = if exiting { out_dim * d } else { out_dim };
+    let in_alpha = if exiting { 1. } else { d.max(0.001) };
+    let particles = deterministic_particles();
+    let vis = d * d;
+    let time = seconds * (1. + 0.6 * m);
+
+    // Paint the 40-particle glowing stream UNDERNEATH both covers so dots pour from behind left to right.
+    let stream = canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| {
+            let ox = f32::from(bounds.left());
+            let oy = f32::from(bounds.top());
+            let start_x = l_x + l_s * 0.75;
+            let end_x = r_x + r_s * 0.25;
+            if end_x <= start_x {
+                return;
+            }
+            let from_half = l_s * 0.48;
+            let to_half = r_s * 0.48;
+            let bow_h = l_s.min(r_s) * 0.35;
+            let l_cy = l_y + l_s / 2.;
+            let r_cy = r_y + r_s / 2.;
+            let base_r = 2.6;
+            for pt in particles {
+                let t = (pt.phase + time * pt.speed).rem_euclid(1.);
+                let x = ox + start_x + (end_x - start_x) * t;
+                let bow = (std::f32::consts::PI * t).sin();
+                let y0 = l_cy + pt.from * from_half;
+                let y1 = r_cy + pt.to * to_half;
+                let y = oy
+                    + y0
+                    + (y1 - y0) * t
+                    + pt.lane * bow_h * bow
+                    + (pt.wobble + time * 3.).sin() * 3. * bow;
+                let fade = (bow * 2.2).min(1.) * vis;
+                if fade <= 0.01 {
+                    continue;
+                }
+                let color = lerp(from_color, to_color, t);
+                let radius = base_r * pt.size;
+                // Concentric soft radial glow halo (matches Brush.radialGradient 4x radius).
+                for (mult, alpha_m) in [(3.8, 0.10), (2.4, 0.18), (1.5, 0.28)] {
+                    let hr = radius * mult;
+                    window.paint_quad(
+                        fill(
+                            Bounds::new(point(px(x - hr), px(y - hr)), size(px(hr * 2.), px(hr * 2.))),
+                            color.opacity(fade * alpha_m),
+                        )
+                        .corner_radii(px(hr)),
+                    );
+                }
+                let core = lerp(color, white(), 0.55);
+                window.paint_quad(
+                    fill(
+                        Bounds::new(
+                            point(px(x - radius), px(y - radius)),
+                            size(px(radius * 2.), px(radius * 2.)),
+                        ),
+                        core.opacity(fade),
+                    )
+                    .corner_radii(px(radius)),
+                );
+            }
+        },
+    )
+    .absolute()
+    .inset_0();
+
+    // Tilted anti-aliased covers cached ONCE per song at fixed `card_base` & `±TILT_DEGREES`
+    // so every animation frame scales smoothly at 60–120 FPS with zero cache thrashing or flicker.
+    let render_cover = |id: &'static str,
+                        url: String,
+                        sz: f32,
+                        fixed_deg: f32,
+                        use_tilt: bool,
+                        alpha: f32,
+                        art: &Entity<crate::artwork::Artwork>,
+                        window: &mut Window,
+                        cx: &mut App| {
+        let radius = COVER_CORNER * d;
+        let tilted = use_tilt.then(|| {
+            art.update(cx, |a, cx| {
+                a.tilted(
+                    &url,
+                    card_base.max(1.),
+                    Lean {
+                        degrees: fixed_deg,
+                        radius: COVER_CORNER,
+                    },
+                    window,
+                    cx,
+                )
+            })
+        });
+        let el = if let Some(Some(image)) = tilted {
+            img(image)
+                .size(px(sz))
+                .object_fit(ObjectFit::Contain)
+                .into_any_element()
+        } else {
+            div()
+                .size(px(sz))
+                .rounded(px(radius))
+                .overflow_hidden()
+                .shadow(vec![
+                    BoxShadow::new(px(0.), px(10.), black().opacity(0.45 * alpha))
+                        .blur_radius(px(18.)),
+                ])
+                .child(Picture::Remote(art.clone(), url.into()).paint(id, radius))
+                .into_any_element()
+        };
+        div().opacity(alpha).child(el)
+    };
+
+    let use_tilt = d > 0.15;
+    let left_el = render_cover(
+        "crossfade-hero-outgoing",
+        outgoing,
+        l_s,
+        -TILT_DEGREES,
+        use_tilt,
+        out_alpha,
+        &art,
+        window,
+        cx,
+    );
+    let right_el = render_cover(
+        "crossfade-hero-incoming",
+        incoming,
+        r_s,
+        TILT_DEGREES,
+        use_tilt,
+        in_alpha,
+        &art,
+        window,
+        cx,
+    );
+
+    div()
+        .relative()
+        .w(px(w))
+        .h(px(h))
+        .child(stream)
+        .child(div().absolute().left(px(l_x)).top(px(l_y)).child(left_el))
+        .child(div().absolute().left(px(r_x)).top(px(r_y)).child(right_el))
+        .into_any_element()
+}
+
+/// Dual-cover crossfade deck adapted from Nhac Nheo (`baotrq/project-2b`, GPL-3.0,
+/// `AppleMusicCrossfadeDeck.kt`). Transparent over the player's own backdrop — NO dark box!
 pub(super) fn hero_stage(
     now: &Entity<NowPlaying>,
     side: f32,
@@ -84,173 +333,78 @@ pub(super) fn hero_stage(
         .as_ref()
         .is_none_or(|settings| settings.on(keys::CROSSFADE_COVER_UI));
     let state = now.read(cx);
-    if !enabled || !state.player.is_crossfading || state.shows_video() {
+    let is_crossfading = enabled && state.player.is_crossfading && !state.shows_video();
+    let pair = state.covers.pair.clone();
+    let accent = state.accent();
+    let clock_state = window.use_keyed_state("nhac-nheo-crossfade-clock", cx, |_, _| DeckClock::default());
+    let mut clock = *clock_state.read(cx);
+    let instant_now = Instant::now();
+    if is_crossfading {
+        if !clock.active || clock.exiting {
+            clock.active = true;
+            clock.exiting = false;
+            clock.started_at = instant_now;
+            clock.clock_origin = instant_now;
+            clock_state.update(cx, |c, _| *c = clock);
+        }
+    } else if clock.active && !clock.exiting {
+        clock.exiting = true;
+        clock.started_at = instant_now;
+        clock_state.update(cx, |c, _| *c = clock);
+    }
+
+    if !clock.active {
         return None;
     }
-    let [Some(outgoing), Some(incoming)] = state.covers.pair.clone() else {
+    let elapsed = instant_now.duration_since(clock.started_at).as_secs_f32();
+    let (deck_t, mix_t) = if !clock.exiting {
+        let d = fast_out_slow_in((elapsed / DECK_IN_S).clamp(0., 1.));
+        let raw_m = (elapsed / MIX_DRIFT_S).clamp(0., 1.);
+        let m = 1. - (1. - raw_m).powi(3); // LinearOutSlowIn approximation
+        (d, m)
+    } else {
+        let p = (elapsed / DECK_OUT_S).clamp(0., 1.);
+        if p >= 1. {
+            clock.active = false;
+            clock.exiting = false;
+            clock_state.update(cx, |c, _| *c = clock);
+            return None;
+        }
+        (1. - fast_out_slow_in(p), 1.)
+    };
+    let [Some(outgoing), Some(incoming)] = pair else {
         return None;
     };
-    let target_p = state.player.crossfade_progress.clamp(0., 1.);
-    let accent = state.accent();
-    // Keep redrawing smoothly at display refresh rate while crossfade is active.
     window.request_animation_frame();
-    let p = transition("crossfade-hero-p", target_p, tween(160, |t| t), window, cx).clamp(0., 1.);
-    let flow = ((SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs_f64())
-        / 2.4)
-        .fract() as f32;
-    // Smooth S-curve easing for seamless choreography.
-    let ease = |t: f32| {
-        let t = t.clamp(0., 1.);
-        t * t * (3. - 2. * t)
-    };
-    let split = if p < 0.24 {
-        ease(p / 0.24)
-    } else if p > 0.72 {
-        ease((1. - p) / 0.28)
-    } else {
-        1.
-    };
-    let settle = if p > 0.72 { ease((p - 0.72) / 0.28) } else { 0. };
-    let scrim_alpha = if p < 0.10 {
-        ease(p / 0.10)
-    } else if p > 0.90 {
-        ease((1. - p) / 0.10)
-    } else {
-        1.
-    };
-    let side = side.max(160.);
-    let lerp_f = |a: f32, b: f32, t: f32| a + (b - a) * t;
-    let card_out = side * lerp_f(0.96, 0.54, split) * lerp_f(1.0, 0.88, settle);
-    let card_in = side * lerp_f(0.54, 0.98, settle);
-    let spread = side * 0.23 * split;
-    let out_alpha = (1. - ((p - 0.42) / 0.42).clamp(0., 1.)).clamp(0., 1.);
-    let in_alpha = (0.35 + 0.65 * ease((p / 0.72).clamp(0., 1.))).clamp(0., 1.);
     let art = session::artwork(cx);
-    let light = crate::components::crossfade_label::light(accent);
-    let back = backdrop_color();
+    let from_color = art
+        .update(cx, |a, cx| a.original(&outgoing, window, cx))
+        .map(|o| lerp(o.palette.accent(), white(), 0.30))
+        .unwrap_or_else(|| lerp(accent, white(), 0.30));
+    let to_color = art
+        .update(cx, |a, cx| a.original(&incoming, window, cx))
+        .map(|o| lerp(o.palette.accent(), white(), 0.30))
+        .unwrap_or_else(|| lerp(crate::components::crossfade_label::light(accent), white(), 0.30));
+    let seconds = instant_now.duration_since(clock.clock_origin).as_secs_f32();
 
-    let cover_card = |id: &'static str, url: String, size: f32, alpha: f32, glow: Hsla| {
-        div()
-            .w(px(size))
-            .h(px(size))
-            .rounded(px(ARTWORK_RADIUS))
-            .overflow_hidden()
-            .shadow(vec![
-                BoxShadow::new(px(0.), px(8.), black().opacity(0.52 * alpha)).blur_radius(px(22.)),
-                BoxShadow::new(px(0.), px(0.), glow.opacity(0.50 * alpha)).blur_radius(px(18.)),
-            ])
-            .opacity(alpha)
-            .child(Picture::Remote(art.clone(), url.into()).paint(id, ARTWORK_RADIUS))
-    };
-
-    // Eight silky travelling bokeh sparks moving continuously by wall-clock phase.
-    let sparks = (0..8).map(|i| {
-        let phase = (flow + i as f32 * 0.125) % 1.;
-        let wave = (phase * std::f32::consts::PI).sin().max(0.);
-        let x = -side * 0.26 + side * 0.52 * phase;
-        let y = ((phase * 2.2 + i as f32 * 0.7) * std::f32::consts::PI).sin() * (side * 0.11);
-        let dot = 5. + 10. * wave;
-        div()
-            .absolute()
-            .left(px(side / 2. + x - dot / 2.))
-            .top(px(side / 2. + y - dot / 2.))
-            .size(px(dot))
-            .rounded_full()
-            .bg(if wave > 0.6 {
-                white().opacity(0.86 * wave * split)
-            } else {
-                light.opacity(0.78 * wave * split)
-            })
-            .shadow(vec![
-                BoxShadow::new(px(0.), px(0.), light.opacity(0.72 * wave * split))
-                    .blur_radius(px(10.)),
-            ])
-    });
-
-    Some(
-        div()
-            .relative()
-            .w(px(side))
-            .h(px(side))
-            .rounded(px(ARTWORK_RADIUS + 4.))
-            .overflow_hidden()
-            .opacity(scrim_alpha)
-            // Seamless dual-tone ambient backdrop so the static cover never peeks through.
-            .bg(back.opacity(0.95))
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .bg(linear_gradient(
-                        110.,
-                        linear_color_stop(accent.opacity(0.42 * split), 0.),
-                        linear_color_stop(light.opacity(0.32 * split), 1.),
-                    )),
-            )
-            // Wide soft energy ribbon linking both covers.
-            .child(
-                div()
-                    .absolute()
-                    .left(px(side * 0.08))
-                    .right(px(side * 0.08))
-                    .top(px(side * 0.39))
-                    .h(px(side * 0.22))
-                    .rounded_full()
-                    .bg(light.opacity(0.26 * split))
-                    .shadow(vec![
-                        BoxShadow::new(px(0.), px(0.), accent.opacity(0.62 * split))
-                            .blur_radius(px(30.)),
-                    ]),
-            )
-            // Bright flowing core streak.
-            .child(
-                div()
-                    .absolute()
-                    .left(px(side * 0.16))
-                    .right(px(side * 0.16))
-                    .top(px(side * 0.49))
-                    .h(px(5.))
-                    .rounded_full()
-                    .bg(white().opacity(0.55 * split)),
-            )
-            .children(sparks)
-            // Outgoing cover (glides smoothly left & shrinks gently).
-            .child(
-                div()
-                    .absolute()
-                    .left(px(side / 2. - card_out / 2. - spread))
-                    .top(px(side / 2. - card_out / 2.))
-                    .child(cover_card(
-                        "crossfade-hero-outgoing",
-                        outgoing,
-                        card_out,
-                        out_alpha,
-                        accent,
-                    )),
-            )
-            // Incoming cover (glides from right & expands smoothly to fill center).
-            .child(
-                div()
-                    .absolute()
-                    .left(px(side / 2. - card_in / 2. + spread))
-                    .top(px(side / 2. - card_in / 2.))
-                    .child(cover_card(
-                        "crossfade-hero-incoming",
-                        incoming,
-                        card_in,
-                        in_alpha,
-                        light,
-                    )),
-            )
-            .into_any_element(),
-    )
+    Some(nhac_nheo_deck(
+        outgoing,
+        incoming,
+        from_color,
+        to_color,
+        deck_t,
+        mix_t,
+        clock.exiting,
+        seconds,
+        side,
+        side,
+        art,
+        window,
+        cx,
+    ))
 }
 
-/// Overlay fallback for non-Classic styles (Expressive, Apple Music, SoundCloud), with a soft scrim
-/// centered over the artwork region so no underlying static cover peeks out.
+/// Overlay fallback for non-Classic styles (Expressive, Apple Music, SoundCloud), transparent over the artwork zone.
 pub(super) fn hero_overlay(
     now: &Entity<NowPlaying>,
     width: f32,
