@@ -398,21 +398,44 @@ internal fun CrossfadeHeroOverlay(
             p > 0.78f -> FastOutSlowInEasing.transform(((1f - p) / 0.22f).coerceIn(0f, 1f))
             else -> 1f
         }
-    val outgoingAlpha = (1f - ((p - 0.55f) / 0.45f).coerceIn(0f, 1f)) * (0.55f + 0.45f * (1f - p))
-    val incomingAlpha = (0.35f + 0.65f * p).coerceIn(0f, 1f)
-    val glowAlpha = (split * 0.85f).coerceIn(0f, 0.85f)
+    val outgoingAlpha = (1f - ((p - 0.50f) / 0.38f).coerceIn(0f, 1f)).coerceIn(0f, 1f)
+    val incomingAlpha = (0.45f + 0.55f * FastOutSlowInEasing.transform(p)).coerceIn(0f, 1f)
+    val scrimAlpha =
+        when {
+            p < 0.14f -> FastOutSlowInEasing.transform(p / 0.14f)
+            p > 0.88f -> FastOutSlowInEasing.transform(((1f - p) / 0.12f).coerceIn(0f, 1f))
+            else -> 1f
+        }
+    val settle = if (p > 0.78f) FastOutSlowInEasing.transform(((p - 0.78f) / 0.22f).coerceIn(0f, 1f)) else 0f
+    val glowAlpha = (split * 0.9f).coerceIn(0f, 0.9f)
     val light = remember(accentColor) { accentColor.toLight() }
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
 
     androidx.compose.foundation.layout.BoxWithConstraints(
-        modifier = modifier,
+        modifier =
+            modifier
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                .graphicsLayer { alpha = scrimAlpha },
         contentAlignment = Alignment.Center,
     ) {
         val heroW = maxWidth
         val heroSize = minOf(maxWidth, maxHeight)
-        val outSize = lerp(heroSize * 0.86f, heroSize * 0.50f, split)
-        val inSize = lerp(heroSize * 0.50f, heroSize * 0.92f, ((p - 0.6f) / 0.4f).coerceIn(0f, 1f))
-        val spreadX = lerp(0.dp, heroW * 0.24f, split)
+        val outSize = lerp(heroSize * 0.50f, heroSize * 0.48f, split)
+        val inSize = lerp(heroSize * 0.48f, heroSize * 0.96f, settle)
+        val spreadX = lerp(0.dp, heroW * 0.24f, split * (1f - settle))
+
+        // Opaque backdrop scrim so the static cover underneath never peeks through.
+        androidx.compose.foundation.Canvas(modifier = Modifier.matchParentSize()) {
+            drawRect(color = Color(0xFF0A0A0E).copy(alpha = 0.95f))
+            drawRect(
+                brush =
+                    Brush.radialGradient(
+                        colors = listOf(accentColor.copy(alpha = 0.34f * split), Color.Transparent),
+                        center = Offset(size.width / 2f, size.height / 2f),
+                        radius = size.maxDimension * 0.65f,
+                    ),
+            )
+        }
 
         // Glowing particle bridge flowing left (outgoing) -> right (incoming).
         androidx.compose.foundation.Canvas(

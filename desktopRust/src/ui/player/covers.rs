@@ -61,14 +61,16 @@ impl Covers {
 use super::NowPlaying;
 use crate::{
     artwork::Picture,
+    components::now_playing::backdrop_color,
     models::settings::keys,
+    theme::metrics::ARTWORK_RADIUS,
     ui::session,
 };
 use gpui_kit::{prelude::*, *};
 
-/// Full-size side-by-side dual-cover overlay inspired by Nhac Nheo (baotrq/project-2b).
+/// Shared dual-cover crossfade stage inspired by Nhac Nheo (baotrq/project-2b) and Apple Music AutoMix.
 /// Driven by real audio blend progress (0..1) and gated by `keys::CROSSFADE_COVER_UI`.
-pub(super) fn hero_overlay(now: &Entity<NowPlaying>, width: f32, cx: &mut App) -> Option<AnyElement> {
+pub(super) fn hero_stage(now: &Entity<NowPlaying>, side: f32, cx: &mut App) -> Option<AnyElement> {
     let enabled = crate::ui::pages::settings::store::store(cx)
         .read(cx)
         .settings
@@ -82,71 +84,158 @@ pub(super) fn hero_overlay(now: &Entity<NowPlaying>, width: f32, cx: &mut App) -
         return None;
     };
     let p = state.player.crossfade_progress.clamp(0., 1.);
+    // Smooth open (0..0.22), hold/blend (0.22..0.78), settle back to center (0.78..1.0).
+    let ease = |t: f32| {
+        let t = t.clamp(0., 1.);
+        t * t * (3. - 2. * t)
+    };
     let split = if p < 0.22 {
-        p / 0.22
+        ease(p / 0.22)
     } else if p > 0.78 {
-        ((1. - p) / 0.22).clamp(0., 1.)
+        ease((1. - p) / 0.22)
     } else {
         1.
     };
-    let side = (width * 0.42).clamp(110., 190.);
-    let gap = 16. * split;
-    let out_alpha = (1. - ((p - 0.55) / 0.45).clamp(0., 1.)).clamp(0., 1.);
-    let in_alpha = (0.4 + 0.6 * p).clamp(0., 1.);
+    let settle = if p > 0.78 { ease((p - 0.78) / 0.22) } else { 0. };
+    let scrim_alpha = if p < 0.14 {
+        ease(p / 0.14)
+    } else if p > 0.88 {
+        ease((1. - p) / 0.12)
+    } else {
+        1.
+    };
+    let side = side.max(160.);
+    let card_out = side * (0.46 + 0.34 * (1. - split) * (1. - p));
+    let card_in = side * (0.46 + 0.50 * settle);
+    let spread = side * 0.24 * split * (1. - settle);
+    let out_alpha = (1. - ((p - 0.50) / 0.38).clamp(0., 1.)).clamp(0., 1.);
+    let in_alpha = (0.45 + 0.55 * ease(p)).clamp(0., 1.);
     let art = session::artwork(cx);
     let accent = state.accent();
-    let cover_card = |id: &'static str, url: String, size: f32, alpha: f32| {
-        crate::components::now_playing::cover(
-            id,
-            Picture::Remote(art.clone(), url.into()),
-            size,
-            crate::components::now_playing::Sleeve::Square,
-            accent,
-        )
-        .opacity(alpha)
+    let light = crate::components::crossfade_label::light(accent);
+    let back = backdrop_color();
+
+    let cover_card = |id: &'static str, url: String, size: f32, alpha: f32, glow: Hsla| {
+        div()
+            .w(px(size))
+            .h(px(size))
+            .rounded(px(ARTWORK_RADIUS))
+            .overflow_hidden()
+            .shadow(vec![
+                BoxShadow::new(px(0.), px(6.), black().opacity(0.55 * alpha)).blur_radius(px(18.)),
+                BoxShadow::new(px(0.), px(0.), glow.opacity(0.45 * alpha)).blur_radius(px(14.)),
+            ])
+            .opacity(alpha)
+            .child(Picture::Remote(art.clone(), url.into()).paint(id, ARTWORK_RADIUS))
     };
-    Some(
+
+    // Five travelling light sparks flowing outgoing (left) -> incoming (right).
+    let sparks = (0..5).map(|i| {
+        let phase = (p * 1.45 + i as f32 * 0.2) % 1.;
+        let wave = (phase * std::f32::consts::PI).sin().max(0.);
+        let x = -side * 0.20 + side * 0.40 * phase;
+        let y = ((phase * 2.5 + i as f32) * std::f32::consts::PI).sin() * (side * 0.08);
+        let dot = 6. + 8. * wave;
         div()
             .absolute()
-            .top(px(72.))
-            .left_0()
-            .right_0()
-            .h(px(side + 48.))
-            .flex()
-            .items_center()
-            .justify_center()
+            .left(px(side / 2. + x - dot / 2.))
+            .top(px(side / 2. + y - dot / 2.))
+            .size(px(dot))
+            .rounded_full()
+            .bg(if wave > 0.65 {
+                white().opacity(0.85 * wave * split)
+            } else {
+                light.opacity(0.80 * wave * split)
+            })
+            .shadow(vec![
+                BoxShadow::new(px(0.), px(0.), light.opacity(0.65 * wave * split))
+                    .blur_radius(px(8.)),
+            ])
+    });
+
+    Some(
+        div()
+            .relative()
+            .w(px(side))
+            .h(px(side))
+            .rounded(px(ARTWORK_RADIUS + 4.))
+            .overflow_hidden()
+            // Solid opaque backdrop so the static cover underneath NEVER peeks through.
+            .bg(back.opacity(0.96 * scrim_alpha))
             .child(
                 div()
-                    .relative()
-                    .flex()
-                    .items_center()
-                    .gap(px(gap))
-                    .child(
-                        div()
-                            .absolute()
-                            .inset_0()
-                            .rounded(px(32.))
-                            .bg(accent.opacity(0.30 * split)),
-                    )
+                    .absolute()
+                    .inset_0()
+                    .bg(linear_gradient(
+                        135.,
+                        linear_color_stop(accent.opacity(0.32 * split), 0.),
+                        linear_color_stop(back.opacity(0.15), 1.),
+                    )),
+            )
+            // Soft horizontal glow bridge between outgoing and incoming covers.
+            .child(
+                div()
+                    .absolute()
+                    .left(px(side * 0.12))
+                    .right(px(side * 0.12))
+                    .top(px(side * 0.42))
+                    .h(px(side * 0.16))
+                    .rounded_full()
+                    .bg(light.opacity(0.28 * split))
+                    .shadow(vec![
+                        BoxShadow::new(px(0.), px(0.), accent.opacity(0.55 * split))
+                            .blur_radius(px(26.)),
+                    ]),
+            )
+            .children(sparks)
+            // Outgoing cover (left).
+            .child(
+                div()
+                    .absolute()
+                    .left(px(side / 2. - card_out / 2. - spread))
+                    .top(px(side / 2. - card_out / 2.))
                     .child(cover_card(
                         "crossfade-hero-outgoing",
                         outgoing,
-                        side * (0.9 + 0.1 * (1. - p)),
+                        card_out,
                         out_alpha,
-                    ))
-                    .child(
-                        div()
-                            .size(px(12. + 10. * split))
-                            .rounded_full()
-                            .bg(accent.opacity(0.75 * split)),
-                    )
+                        accent,
+                    )),
+            )
+            // Incoming cover (right -> settles smoothly to full center).
+            .child(
+                div()
+                    .absolute()
+                    .left(px(side / 2. - card_in / 2. + spread))
+                    .top(px(side / 2. - card_in / 2.))
                     .child(cover_card(
                         "crossfade-hero-incoming",
                         incoming,
-                        side * (0.85 + 0.2 * p),
+                        card_in,
                         in_alpha,
+                        light,
                     )),
             )
+            .into_any_element(),
+    )
+}
+
+/// Overlay fallback for non-Classic styles (Expressive, Apple Music, SoundCloud), with a dark scrim
+/// centered over the artwork region so no underlying static cover peeks out.
+pub(super) fn hero_overlay(now: &Entity<NowPlaying>, width: f32, cx: &mut App) -> Option<AnyElement> {
+    let side = (width - 40.).clamp(200., 360.);
+    let stage = hero_stage(now, side, cx)?;
+    Some(
+        div()
+            .absolute()
+            .top(px(64.))
+            .left_0()
+            .right_0()
+            .h(px(side + 24.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(stage)
             .into_any_element(),
     )
 }

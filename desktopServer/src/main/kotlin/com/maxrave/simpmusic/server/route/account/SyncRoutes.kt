@@ -60,6 +60,12 @@ import kotlinx.serialization.Serializable
 internal data class SyncPeerIdDto(val id: String)
 
 @Serializable
+internal data class RemoteCommandDto(
+    val action: String,
+    val positionMs: Long? = null,
+)
+
+@Serializable
 internal data class RemotePlaybackDto(
     val deviceName: String = "",
     val videoId: String = "",
@@ -172,5 +178,9 @@ internal fun Route.syncRoutes(scope: CoroutineScope, logins: LoginSyncHostReposi
                 RemotePlaybackDto()
             },
         )
+    }
+    postCommand("/library-sync/playback/command") { body ->
+        val dto = body.decodeBody<RemoteCommandDto>()
+        PlaybackHandoffBus.queueCommand(dto.action, dto.positionMs)
     }
 }

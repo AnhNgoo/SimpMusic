@@ -302,6 +302,24 @@ internal class PlayerBridge(
                             },
                         readyPositionMs = if (state is SimpleMediaState.Ready) handler.getProgress() else 0L,
                     )
+                val updated = _timeline.value
+                PlaybackHandoffBus.updateLocalPosition(updated.positionMs, updated.durationMs)
+            }
+        }
+        scope.launch {
+            PlaybackHandoffBus.incomingCommands.collect { cmd ->
+                when (cmd.action) {
+                    "play_pause" -> playPause()
+                    "next" -> next()
+                    "prev" -> skipToPrevious()
+                    "seek" -> {
+                        val pos = cmd.positionMs ?: return@collect
+                        val dur = handler.getPlayerDuration()
+                        if (dur > 0L) {
+                            send(PlayerEvent.UpdateProgress(((pos.toFloat() / dur.toFloat()) * 100f).coerceIn(0f, 100f)))
+                        }
+                    }
+                }
             }
         }
     }

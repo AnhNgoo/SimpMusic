@@ -124,7 +124,9 @@ fn content(
         Style::Expressive => cx.global::<Player>().expressive.clone().into_any_element(),
         Style::AppleMusic => cx.global::<Player>().apple.clone().into_any_element(),
     };
-    let overlay = covers::hero_overlay(now, width, cx);
+    let overlay = (style != Style::Classic)
+        .then(|| covers::hero_overlay(now, width, cx))
+        .flatten();
     div()
         .relative()
         .size_full()

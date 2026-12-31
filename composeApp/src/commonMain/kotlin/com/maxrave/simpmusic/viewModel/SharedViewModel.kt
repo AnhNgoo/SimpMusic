@@ -888,6 +888,7 @@ class SharedViewModel(
                                                 loading = false,
                                             )
                                         }
+                                        PlaybackHandoffBus.updateLocalPosition(mediaState.progress, _timeline.value.total)
                                     } else {
                                         _timeline.update {
                                             it.copy(
@@ -964,6 +965,23 @@ class SharedViewModel(
                                 isPlaying = it.isPlaying,
                             ),
                         )
+                    }
+                }
+            val remotePlaybackJob =
+                launch {
+                    PlaybackHandoffBus.incomingCommands.collect { cmd ->
+                        when (cmd.action) {
+                            "play_pause" -> onUIEvent(UIEvent.PlayPause)
+                            "next" -> onUIEvent(UIEvent.Next)
+                            "prev" -> onUIEvent(UIEvent.Previous)
+                            "seek" -> {
+                                val pos = cmd.positionMs ?: return@collect
+                                val dur = _timeline.value.total
+                                if (dur > 0L) {
+                                    onUIEvent(UIEvent.UpdateProgress((pos.toFloat() / dur.toFloat()) * 100f))
+                                }
+                            }
+                        }
                     }
                 }
             val sleepTimerJob =

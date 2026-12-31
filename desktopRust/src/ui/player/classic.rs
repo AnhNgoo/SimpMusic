@@ -245,17 +245,22 @@ fn artwork(
                         .child(canvas)
                         .into_any_element();
                 }
-                let cover = cover_view("classic-cover", picture, side, sleeve, accent);
-                let frame = video.as_ref().map(|(video, shape)| VideoFrame {
-                    place: gpui_kit::size(px(side), px(side)),
-                    shape: *shape,
-                    corner: ARTWORK_RADIUS,
-                    content: places::in_frame(video, false, window, cx).into_any_element(),
-                    press: places::toggle_buttons(cx),
-                });
-                let cover = cover
-                    .relative()
-                    .children(frame.map(|frame| div().absolute().inset_0().child(frame)));
+                let hero = super::covers::hero_stage(&shown, side, cx);
+                let cover = if let Some(hero) = hero {
+                    div().size(px(side)).child(hero)
+                } else {
+                    let cover = cover_view("classic-cover", picture, side, sleeve, accent);
+                    let frame = video.as_ref().map(|(video, shape)| VideoFrame {
+                        place: gpui_kit::size(px(side), px(side)),
+                        shape: *shape,
+                        corner: ARTWORK_RADIUS,
+                        content: places::in_frame(video, false, window, cx).into_any_element(),
+                        press: places::toggle_buttons(cx),
+                    });
+                    cover
+                        .relative()
+                        .children(frame.map(|frame| div().absolute().inset_0().child(frame)))
+                };
                 let clip = places::clip_page(size, TOP_BAR, backdrop_color(), window, cx);
                 return place(div(), cover).children(clip).into_any_element();
             }

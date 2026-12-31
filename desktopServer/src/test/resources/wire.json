@@ -5124,6 +5124,18 @@
             ".releaseTime"
         ]
     },
+    "RemoteCommandDto": {
+        "sample": {
+            "action": "2026-12-25T10:00:00",
+            "positionMs": 1
+        },
+        "optional": [
+            ".positionMs"
+        ],
+        "nullable": [
+            ".positionMs"
+        ]
+    },
     "RemotePlaybackDto": {
         "sample": {
             "deviceName": "2026-12-25T10:00:00",

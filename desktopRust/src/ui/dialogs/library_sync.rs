@@ -83,13 +83,28 @@ impl PairedPhones {
         let Some(client) = session::client(cx) else {
             return;
         };
-        let request = api::sync::remote_playback(&client);
+        let client = client.clone();
         self._remote_task = cx.spawn(async move |this, cx| {
-            if let Ok(remote) = request.await {
-                let _ = this.update(cx, |dialog, cx| {
-                    dialog.remote = (!remote.video_id.is_empty()).then_some(remote);
-                    cx.notify();
-                });
+            loop {
+                let alive = this
+                    .read_with(cx, |dialog, _| dialog.open)
+                    .unwrap_or(false);
+                if !alive {
+                    break;
+                }
+                let result = api::sync::remote_playback(&client).await;
+                if let Ok(remote) = result {
+                    let _ = this.update(cx, |dialog, cx| {
+                        let next = (!remote.video_id.is_empty()).then_some(remote);
+                        if dialog.remote != next {
+                            dialog.remote = next;
+                            cx.notify();
+                        }
+                    });
+                }
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs(2))
+                    .await;
             }
         });
     }
@@ -343,7 +358,23 @@ impl Body {
             };
             let artists = remote.artists.join(", ");
             let label = t!(sync_playback_listening_on, remote.device_name.as_str());
+            let pos = crate::models::player::format_duration(remote.position_ms.max(0));
+            let dur = crate::models::player::format_duration(remote.duration_ms.max(0));
+            let status = if remote.is_playing {
+                format!("{pos} / {dur}")
+            } else {
+                format!("{pos} / {dur} · ||")
+            };
+            let resume_ms = remote.position_ms;
+            let dur_ms = remote.duration_ms;
             let dialog = self.dialog.clone();
+            let send_cmd = |cmd: &'static str| {
+                move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
+                    if let Some(client) = session::client(cx) {
+                        api::sync::remote_command(&client, cmd, None);
+                    }
+                }
+            };
             div()
                 .w_full()
                 .rounded(px(14.))
@@ -361,6 +392,28 @@ impl Body {
                     })
                     .role(Role::BodyMedium),
                 )
+                .child(Text::new(status).role(Role::BodySmall))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .child(
+                            crate::components::button::Button::new("sync-remote-prev", "⏮")
+                                .on_click(send_cmd("prev")),
+                        )
+                        .child(
+                            crate::components::button::Button::new(
+                                "sync-remote-play",
+                                if remote.is_playing { "⏸" } else { "▶" },
+                            )
+                            .on_click(send_cmd("play_pause")),
+                        )
+                        .child(
+                            crate::components::button::Button::new("sync-remote-next", "⏭")
+                                .on_click(send_cmd("next")),
+                        ),
+                )
                 .child(
                     crate::components::button::Button::new(
                         "sync-playback-continue",
@@ -368,6 +421,22 @@ impl Body {
                     )
                     .on_click(move |_, _, cx| {
                         crate::ui::play::radio(track.clone(), cx);
+                        if resume_ms > 1_000 && dur_ms > 0 {
+                            let pct = ((resume_ms as f64 / dur_ms as f64) * 100.0)
+                                .clamp(0.0, 100.0) as f32;
+                            let video_id = Some(track.video_id.clone());
+                            if let Some(client) = session::client(cx) {
+                                let client = client.clone();
+                                let timer = cx
+                                    .background_executor()
+                                    .timer(std::time::Duration::from_millis(900));
+                                cx.spawn(async move |_| {
+                                    timer.await;
+                                    client.seek(pct, video_id);
+                                })
+                                .detach();
+                            }
+                        }
                         let _ = dialog.update(cx, |dialog, cx| dialog.close(cx));
                     }),
                 )

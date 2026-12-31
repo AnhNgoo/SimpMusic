@@ -91,3 +91,19 @@ pub struct RemotePlayback {
 pub fn remote_playback(client: &Client) -> Request<RemotePlayback> {
     client.get("/library-sync/playback", &[])
 }
+
+#[derive(Clone, Debug, Default, serde::Deserialize, serde::Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteCommand {
+    pub action: String,
+    #[serde(default)]
+    pub position_ms: Option<i64>,
+}
+
+/// Queue a Spotify-Connect-style playback command ("play_pause", "next", "prev", "seek") for the paired phone.
+pub fn remote_command(client: &Client, action: &str, position_ms: Option<i64>) {
+    client.play(
+        "/library-sync/playback/command",
+        json!({ "action": action, "positionMs": position_ms }),
+    );
+}
