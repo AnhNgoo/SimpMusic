@@ -293,4 +293,40 @@ Nguồn đã đọc đầy đủ: `FORK.md` (`6,252 bytes`) + 18 commit riêng t
 - **`baotrq/core 929d42a` (session gate):** `PlaylistRepositoryImpl.getMixedForYou()` nạp sẵn `cookie` / `authUser` / `pageId` nếu `loggedIn == TRUE` và `youTube.cookie` còn trống (tránh race `401` khi mở app lạnh).
 - **`PlaylistIntent.kt`:** lưu bền `seen_playlist_request_ids` bằng `SharedPreferences` (chống phát lặp sau khi app bị đóng).
 
+---
+
+## 10. Hoàn thiện các hạng mục P1/P2 thực chất còn thiếu trong bản **`qa-76`** (`76` / `2.9.0.10`)
+
+**Unit test:** **416/416 PASS** (`kotlinYtmusicScraper` 32/32, `media-jvm` 13/13, `data` 173/173, `media3` 39/39, `composeApp` 144/144, `androidApp` 15/15; `0 fail`, `0 err`, `0 skip`).
+
+### Đã tích hợp & kiểm thử thật trong `qa-76`
+- **`baotrq/core 9854388` + `joseo:core 6110fa1` (Playlist import reliability):**
+  - Thêm tham số tùy chọn `setLogin: Boolean = true` vào `Ytmusic.search(...)` và `YouTube.search(...)`.
+  - `SongFinder.find(..., signedOutFirst = false)` hỗ trợ tìm **signed-out trước**, chỉ fallback sang **signed-in** khi không khớp hoặc gặp lỗi (tránh cá nhân hóa tài khoản ẩn bài gốc).
+  - `ImportRepositoryImpl.importLinkFile()` dùng `signedOutFirst = true` và thêm nhịp nghỉ `IMPORT_CHUNK_PACE_MS = 120L` giữa các batch tìm kiếm để tránh YouTube rate-limit.
+  - Unit test: `SongFinderTest.kt` (4 tests).
+- **`joseo:core da379cf` (`StandIns` — tìm bản thay thế khi bài gốc lỗi/gỡ):**
+  - Thêm `StandIns.kt` (KMP-safe với `Mutex` + `LinkedHashMap` giới hạn `maxEntries = 128`, negative cache cooldown 5 phút, từ chối tự map vào chính `videoId` gốc).
+  - Nối vào `StreamRepositoryImpl.getStream()` cho đường phát audio (`!isVideo && !isDownloading && !muxed`): khi `youTube.player(videoId)` thất bại và bài có metadata trong Room DB, tự tìm bản thay thế chặt chẽ bằng `SongFinder` (`byArtist = true`, `signedOutFirst = true`, dung sai ±3s) và phát mượt mà không đổi ID trong queue/playlist.
+  - Unit test: `StandInsTest.kt` (4 tests).
+- **`Muzix 99199f3` (Giữ trạng thái ducking Android Auto qua đổi bài & crossfade):**
+  - Sửa bug thật trong `CrossfadeExoPlayerAdapter.kt`: thêm `@Volatile private var isDucked = false` và hàm thuần `duckedVolume(...)`, áp dụng ở tất cả các vị trí gán âm lượng (`volume` setter, `playAtIndex`, `abortCrossfade`, `finalizeCrossfade`, và từng bước trong `performCrossfade`). Trước đây đổi bài hoặc crossfade lúc Google Maps đang dẫn đường khiến nhạc bật vọt về 100%.
+  - Unit test: `DuckingVolumeTest.kt` (3 tests).
+- **`Muzix 9d137d2` (Loại bỏ nháy đen khi mở/resume Video/Canvas):**
+  - Thay lớp phủ đen đặc `Color.Black` ở cả 2 nhánh `cropToBounds` và `else` trong `MediaPlayerView.kt` bằng `graphicsLayer { alpha = if (presentationState.coverSurface) 0f else 1f }` trên `PlayerSurface`, giữ ảnh bìa hiển thị mượt cho tới frame video đầu tiên.
+- **`Muzix 2c3908d` (Coil `onTrimMemory`):**
+  - Thêm `onTrimMemory(level)` trong `SimpMusicApplication.kt`, giải phóng `memoryCache` của Coil khi thiếu RAM (`RUNNING_LOW`, `RUNNING_CRITICAL`, `BACKGROUND` trở lên; giữ lại khi chỉ `UI_HIDDEN` để quay lại từ Google Maps vẫn tức thì).
+
+### Đã kiểm tra mã nguồn và xác nhận ĐÃ CÓ sẵn (cập nhật lại trạng thái từ mục 1–6)
+- **`baotrq/project-2b db61378` (Tìm kiếm xuyên Settings & công tắc tắt marquee):** đã có sẵn (`LocalSettingSearch`, `searchKey`, `SearchTextField`, `SettingSearchKeyTest.kt`, `scrollLongText` / `setTitleMarquee` trong `SettingScreen.kt`).
+- **`joseo:core 4dc7b25` (`UpcomingLinks`):** đã có cơ chế precache `maxPrecacheCount = 2` trên cả Desktop (`MpvPlayerAdapter.precachedPlayers`) và Android (`CrossfadeExoPlayerAdapter`).
+- **Xóa cache hỏng & retry 403:** cả `MpvPlayerAdapter.kt` lẫn `CrossfadeExoPlayerAdapter.kt` đều đã gọi `streamRepository.invalidateFormat(...)` với `maxRetryCount = 2`.
+- **Chống lặp phân trang (`seenContinuations`):** đã có sẵn trong `PlaylistRepositoryImpl.kt` (`getMixedForYou`) và `LocalPlaylistRepositoryImpl.kt`.
+
+### Các mục còn lại (không ghép vào đợt này để giữ kiến trúc sạch & an toàn)
+- **`joseo:core 78de57f` / `87e1dcb`:** PipePipe jar hiện tại không expose `setYoutubePlayerClient`.
+- **`joseo:core 3b2f163` (`OwnVolume`):** `MpvPlayer.kt` chủ ý dùng `ao-volume` để phản hồi trượt âm lượng tức thì không trễ buffer 1–2s (có fallback software volume khi thiết bị không lộ mixer); không đổi mặc định khi chưa có yêu cầu cụ thể về Volume Mixer Windows.
+- **P3 kiến trúc riêng quá lớn (nên tách thành dự án riêng nếu thật sự cần):** `Muzix 2d27afd`/`2003aa5` (Float32 Vicanek 10-band EQ / BS2B DSP), `Muzix 24c4247`/`ca9e337` (tab phát file âm thanh trên thiết bị), `baotrq/core 53ad6d7`/`b8c9cda` (matched music videos), `ShiroiKuma 1cefa34` (bộ tùy biến font/màu/bo góc + export/import sâu), `baotrq/project-2b 3afdb00` (viết lại >2.000 dòng 5 màn hình Library/Playlist/Album).
+
+
 

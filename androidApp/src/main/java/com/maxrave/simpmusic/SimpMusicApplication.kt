@@ -21,6 +21,7 @@ package com.maxrave.simpmusic
 
 import android.annotation.SuppressLint
 import android.app.Application
+import android.content.ComponentCallbacks2
 import android.database.CursorWindow
 import android.os.Build
 import android.util.Log
@@ -141,6 +142,17 @@ class SimpMusicApplication :
 
         AppContext.apply {
             set(applicationContext)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+            level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+            level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
+        ) {
+            SingletonImageLoader.get(this).memoryCache?.clear()
         }
     }
 
