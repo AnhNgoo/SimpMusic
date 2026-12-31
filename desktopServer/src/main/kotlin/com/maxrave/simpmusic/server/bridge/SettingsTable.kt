@@ -28,6 +28,7 @@ import com.maxrave.domain.data.player.ModulationType
 import com.maxrave.domain.data.player.NightLevel
 import com.maxrave.domain.data.player.ReverbPreset
 import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.manager.DesktopAudioPrefs
 import com.maxrave.domain.manager.DataStoreManager.Values.FALSE
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.manager.NetworkPrefs
@@ -69,6 +70,8 @@ internal val settingsTable: List<Setting> =
             { putString("liquid_glass_tint", it.coerceIn(0f, 1f).toString()) },
         ),
         stored("title_marquee", byDefault = true),
+        stored(DesktopAudioPrefs.OWN_VOLUME),
+        stored("import_mark_liked"),
         stored("system_font"),
         text("text_size", { getString("text_size").map { size -> size?.takeIf { it in TEXT_SIZES } ?: "DEFAULT" } }, { putString("text_size", it) }),
         text("location", { location }, { setLocation(it) }),

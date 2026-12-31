@@ -190,6 +190,13 @@ private fun Route.rowRoutes(
     postCommand("/restore") { jobs.restore(it.decodeBody<SettingValueDto>().value) }
     postCommand("/import") { jobs.startImport(it.decodeBody<ImportFileDto>()) }
     postCommand("/import/dismiss") { jobs.dismissImport() }
+    postCommand("/reset-appearance") {
+        dataStore.putString("title_marquee", TRUE)
+        dataStore.putString("system_font", FALSE)
+        dataStore.putString("text_size", "DEFAULT")
+        dataStore.putString("liquid_glass_tint", "0.5")
+        dataStore.putString("car_accent_theme", "cyan")
+    }
 }
 
 private fun Route.equalizerRoutes(equalizer: EqualizerRepository, autoEq: AutoEqRepository, audio: SettingsAudio) {

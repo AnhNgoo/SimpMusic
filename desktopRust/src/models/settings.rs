@@ -59,6 +59,8 @@ pub mod keys {
         LIQUID_GLASS: Switch = "enable_liquid_glass",
         LIQUID_GLASS_TINT: Real = "liquid_glass_tint",
         TITLE_MARQUEE: Switch = "title_marquee",
+        OWN_VOLUME: Switch = "desktop_own_volume",
+        IMPORT_MARK_LIKED: Switch = "import_mark_liked",
         SYSTEM_FONT: Switch = "system_font",
         TEXT_SIZE: Text = "text_size",
         LANGUAGE: Text = "language",
@@ -328,6 +330,8 @@ pub struct Import {
     pub songs: i32,
     pub skipped: i32,
     pub not_found: i32,
+    #[serde(default)]
+    pub missing_tracks: Vec<String>,
     pub message: String,
 }
 

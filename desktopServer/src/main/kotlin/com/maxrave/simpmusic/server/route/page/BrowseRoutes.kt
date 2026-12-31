@@ -26,6 +26,7 @@ import com.maxrave.domain.data.model.searchResult.songs.Artist
 import com.maxrave.domain.repository.AlbumRepository
 import com.maxrave.domain.repository.HomeRepository
 import com.maxrave.domain.repository.PlaylistRepository
+import com.maxrave.domain.utils.Resource
 import com.maxrave.simpmusic.server.http.CardDto
 import com.maxrave.simpmusic.server.http.HttpFailure
 import com.maxrave.simpmusic.server.http.requireData
@@ -116,5 +117,28 @@ internal fun Route.browseRoutes(home: HomeRepository, albums: AlbumRepository, p
                 ?: throw HttpFailure(HttpStatusCode.BadGateway, "Upstream request failed")
         call.respondJson(AlbumsPageDto(title, found.map { it.toAlbum() }))
     }
-    get("/browse/mixes") { call.respondJson(playlists.getMixedForYou().first().requireData().map { it.toPlaylist() }) }
+    get("/browse/mixes") {
+        val resource = playlists.getMixedForYou().first()
+        if (resource is Resource.Error) {
+            friendlyMixError(resource.message)?.let { throw it }
+        }
+        call.respondJson(resource.requireData().map { it.toPlaylist() })
+    }
+}
+
+/** Maps raw YouTube 401/UNAUTHENTICATED JSON errors into a readable message for desktop users. */
+internal fun friendlyMixError(message: String?): HttpFailure? {
+    val raw = message ?: return null
+    val unauthorized =
+        raw.contains("401") ||
+            raw.contains("UNAUTHENTICATED", ignoreCase = true) ||
+            raw.contains("must be signed in", ignoreCase = true)
+    return if (unauthorized) {
+        HttpFailure(
+            HttpStatusCode.Unauthorized,
+            "Phiên đăng nhập YouTube đã hết hạn. Vui lòng đăng nhập lại trong Cài đặt rồi thử lại.",
+        )
+    } else {
+        null
+    }
 }

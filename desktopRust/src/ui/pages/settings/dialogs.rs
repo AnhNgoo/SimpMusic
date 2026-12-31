@@ -41,7 +41,7 @@ use crate::{
     theme::{Theme, typography::Role},
     ui::session,
 };
-use gpui_kit::*;
+use gpui_kit::{prelude::FluentBuilder as _, *};
 
 /// The one thing that is open over the page.
 pub enum Panel {
@@ -342,6 +342,24 @@ impl RenderOnce for ImportBody {
                             .pt(px(8.))
                             .child(Text::new(line).role(Role::BodySmall))
                     }))
+                    .when(!import.missing_tracks.is_empty(), |col| {
+                        let list = div()
+                            .id("import-missing-tracks")
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .max_h(px(160.))
+                            .overflow_y_scroll()
+                            .children(import.missing_tracks.iter().map(|label| {
+                                Text::new(format!("• {label}")).role(Role::BodySmall)
+                            }));
+                        col.child(
+                            div()
+                                .pt(px(8.))
+                                .child(Text::new(t!(import_result_missing_list)).role(Role::LabelMedium)),
+                        )
+                        .child(div().pt(px(4.)).child(list))
+                    })
             }
             _ => column.child(said(import.message)),
         }

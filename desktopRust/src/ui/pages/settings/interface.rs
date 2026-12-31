@@ -329,6 +329,20 @@ pub fn interface(rows: &Rows, cx: &App) -> SettingGroup {
                 ("LARGE", t!(text_size_large)),
             ]),
         ))
+        .row({
+            let store = rows.store.clone();
+            SettingItem::new(
+                "reset-appearance",
+                t!(reset_appearance),
+                t!(reset_appearance_description),
+            )
+            .small_subtitle()
+            .on_click(move |_, _, cx| {
+                store.update(cx, |store, cx| {
+                    store.write(api::services::reset_appearance, cx)
+                });
+            })
+        })
 }
 
 /// The six digits people know a colour by.

@@ -303,6 +303,11 @@ pub fn backup(rows: &Rows, cx: &App) -> SettingGroup {
             t!(import_playlists_from_other_apps),
             import,
         ))
+        .row(rows.small_switch(
+            keys::IMPORT_MARK_LIKED,
+            t!(import_as_favorites),
+            t!(import_as_favorites_subtitle),
+        ))
         .footer(note(rows, "import-note", t!(import_data_intro), cx))
 }
 

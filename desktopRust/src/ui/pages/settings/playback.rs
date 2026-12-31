@@ -251,7 +251,12 @@ pub fn playback(rows: &Rows, page: &SettingsPage, cx: &App) -> SettingGroup {
             t!(resume_long_tracks),
             t!(resume_long_tracks_description),
         ));
-    crossfade(group, rows)
+    let group = crossfade(group, rows);
+    group.row(rows.small_switch(
+        keys::OWN_VOLUME,
+        t!(desktop_own_volume),
+        t!(desktop_own_volume_subtitle),
+    ))
 }
 
 pub fn history(rows: &Rows) -> SettingGroup {

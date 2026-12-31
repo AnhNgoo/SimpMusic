@@ -2266,6 +2266,9 @@
             "songs": 1,
             "skipped": 1,
             "notFound": 1,
+            "missingTracks": [
+                "2026-12-25T10:00:00"
+            ],
             "message": "2026-12-25T10:00:00"
         },
         "optional": [
@@ -2275,6 +2278,7 @@
             ".songs",
             ".skipped",
             ".notFound",
+            ".missingTracks",
             ".message"
         ],
         "nullable": []
@@ -5748,6 +5752,9 @@
                 "songs": 1,
                 "skipped": 1,
                 "notFound": 1,
+                "missingTracks": [
+                    "2026-12-25T10:00:00"
+                ],
                 "message": "2026-12-25T10:00:00"
             },
             "aiTools": {
@@ -5808,6 +5815,7 @@
             ".importing.songs",
             ".importing.skipped",
             ".importing.notFound",
+            ".importing.missingTracks",
             ".importing.message",
             ".options"
         ],

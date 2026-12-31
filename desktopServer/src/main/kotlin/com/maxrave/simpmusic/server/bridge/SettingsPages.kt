@@ -144,6 +144,7 @@ internal data class ImportDto(
     val songs: Int = 0,
     val skipped: Int = 0,
     val notFound: Int = 0,
+    val missingTracks: List<String> = emptyList(),
     val message: String = "",
 )
 
@@ -206,6 +207,7 @@ internal fun ImportProgress.toSettingsDto(): ImportDto =
                 songs = result.songsImported,
                 skipped = result.skippedEntries,
                 notFound = result.notFound,
+                missingTracks = result.missingTracks,
             )
         is ImportProgress.Error -> ImportDto("error", message = message)
     }

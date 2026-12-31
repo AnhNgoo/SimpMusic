@@ -164,3 +164,7 @@ pub fn cancel_personal_update(client: &Client) -> Request<PersonalUpdate> {
 pub fn install_personal_update(client: &Client) -> Request<PersonalUpdate> {
     client.post_for("/settings/personal-update/install", &json!({}))
 }
+
+pub fn reset_appearance(client: &Client) -> Request<()> {
+    client.post("/settings/reset-appearance", &json!({}))
+}

@@ -237,7 +237,8 @@ internal class SettingsJobs(
                         currentImport.value = ImportProgress.Error(file.invalidFileMessage)
                         return@launch
                     }
-                imports.import(json, file.invalidFileMessage).collect { currentImport.value = it }
+                val markLiked = dataStore.getString("import_mark_liked").first() == DataStoreManager.TRUE
+                imports.import(json, file.invalidFileMessage, markLiked = markLiked).collect { currentImport.value = it }
             }
     }
 
