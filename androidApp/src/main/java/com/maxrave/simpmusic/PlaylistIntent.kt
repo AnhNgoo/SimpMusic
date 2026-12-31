@@ -44,14 +44,45 @@ internal object PlaylistIntentParser {
         return PlaylistOpenRequest(name, id)
     }
 
-    fun parseIntent(intent: Intent?): PlaylistOpenRequest? {
+    fun parseIntent(
+        context: Context,
+        intent: Intent?,
+    ): PlaylistOpenRequest? {
         if (intent == null) return null
-        return parse(
-            action = intent.action,
-            playlistName = intent.getStringExtra(EXTRA_PLAYLIST_NAME),
-            requestId = intent.getStringExtra(EXTRA_REQUEST_ID),
-        )
+        val request =
+            parse(
+                action = intent.action,
+                playlistName = intent.getStringExtra(EXTRA_PLAYLIST_NAME),
+                requestId = intent.getStringExtra(EXTRA_REQUEST_ID),
+                deduplicate = false,
+            ) ?: return null
+        if (!rememberPersistedRequest(context, request.requestId)) return null
+        return request
     }
+
+    @Synchronized
+    private fun rememberPersistedRequest(
+        context: Context,
+        id: String,
+    ): Boolean {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val stored =
+            prefs
+                .getString(KEY_SEEN_IDS, "")
+                .orEmpty()
+                .split('\n')
+                .filter { it.isNotEmpty() }
+                .toCollection(LinkedHashSet())
+        if (!stored.add(id)) return false
+        while (stored.size > MAX_SEEN) {
+            stored.remove(stored.first())
+        }
+        prefs.edit().putString(KEY_SEEN_IDS, stored.joinToString("\n")).apply()
+        return true
+    }
+
+    private const val PREFS_NAME = "ag_player_automation"
+    private const val KEY_SEEN_IDS = "seen_playlist_request_ids"
 
     @Synchronized
     private fun rememberRequest(id: String): Boolean {
@@ -77,7 +108,7 @@ internal fun dispatchPlaylistIntent(
     context: Context,
     intent: Intent?,
 ): Boolean {
-    val request = PlaylistIntentParser.parseIntent(intent) ?: return false
+    val request = PlaylistIntentParser.parseIntent(context, intent) ?: return false
     Logger.d("PlaylistIntent", "Dispatching OPEN_PLAYLIST id=${request.requestId}")
     val searchIntent =
         Intent(ACTION_MEDIA_PLAY_FROM_SEARCH).apply {

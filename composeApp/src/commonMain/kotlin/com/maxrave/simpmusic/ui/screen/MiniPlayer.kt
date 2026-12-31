@@ -137,6 +137,7 @@ import com.maxrave.simpmusic.extension.elapsedLabel
 import com.maxrave.simpmusic.extension.formatDuration
 import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.getPlatform
+import com.maxrave.simpmusic.utils.atScreenPace
 import com.maxrave.simpmusic.ui.component.ExplicitBadge
 import com.maxrave.simpmusic.ui.component.HeartCheckBox
 import com.maxrave.simpmusic.ui.component.PlayPauseButton
@@ -202,7 +203,10 @@ fun MiniPlayer(
 ) {
     val isLiquidGlassEnabled by sharedViewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(DataStoreManager.FALSE)
     val controllerState by sharedViewModel.controllerState.collectAsStateWithLifecycle()
-    val timelineState by sharedViewModel.timeline.collectAsStateWithLifecycle()
+    // Based on Joseo ff32be9: throttle MiniPlayer timeline redraws (~4 Hz instead of 20 Hz).
+    val timelineState by
+        remember(sharedViewModel) { sharedViewModel.timeline.atScreenPace() }
+            .collectAsStateWithLifecycle(initialValue = sharedViewModel.timeline.value)
     // The Desktop capsule's quality line between its timestamps — see toAudioQualityLabel.
     val formatState by sharedViewModel.format.collectAsStateWithLifecycle(initialValue = null)
 

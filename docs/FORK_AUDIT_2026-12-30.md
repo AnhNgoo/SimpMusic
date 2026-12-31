@@ -278,3 +278,19 @@ Nguồn đã đọc đầy đủ: `FORK.md` (`6,252 bytes`) + 18 commit riêng t
 - `baotrq/core 9854388` (`PlaylistImportRepositoryImpl`): codebase hiện dùng `ImportRepositoryImpl.kt` (không có `PlaylistImportRepositoryImpl.kt` matching flow tương ứng).
 - `baotrq/project-2b db61378` (Settings search 36 file do cấu trúc trang tách riêng của Nhạc Nhẽo), `joseo:core da379cf` (`StandIns`), `4dc7b25` (`UpcomingLinks`), `Muzix 2d27afd`/`2003aa5` (Float32 Vicanek EQ), `Muzix 24c4247` (On device audio tab), `baotrq/core 53ad6d7` (matched music videos), `ShiroiKuma 1cefa34` (tùy biến sâu theme): hoãn để giữ phạm vi bản build `qa-74` ổn định và sạch regression.
 
+---
+
+## 9. Hoàn thiện nối dây & bổ sung P2 trong bản **`qa-75`** (`75` / `2.9.0.9`)
+
+**Core commit:** `db0d22065d49197a60a6136916a2c81afea36944` (`AnhNgoo/core`, `personal/release-candidate`)  
+**Unit test:** **405/405 PASS** (`kotlinYtmusicScraper` 32/32, `media-jvm` 13/13, `data` 165/165, `media3` 36/36, `composeApp` 144/144, `androidApp` 15/15; `0 fail`, `0 err`, `0 skip`).
+
+- **`AgCarColors.Accent`** đã gắn vào `searchFab()` trong `LibraryTabCarScreen.kt`.
+- **`ScreenClock.atScreenPace()`** đã gắn vào `MiniPlayer.kt` (giảm recomposition xuống ~4 Hz thay vì 20 Hz).
+- **`EvenVolume.apply()`** đã gắn thêm vào cả đường tạo **secondary crossfade player** và **precache player** trong `MpvPlayerAdapter.kt`.
+- **`AppleMusicQueueView.kt`** dùng chung `QueueList(...)` nên đã tự động có mục thu gọn *"Đã phát trước đó"*.
+- **`baotrq/core b38a14b`:** bổ sung `languageCode` trong `YouTubeInitialPage.CaptionTrack`, `selectCaptionTrack()` (ưu tiên transcript người viết theo ngôn ngữ hát từ track ASR, bỏ dịch thừa khi đã khớp ngôn ngữ) + `CaptionTrackSelectionTest.kt`.
+- **`baotrq/core 929d42a` (session gate):** `PlaylistRepositoryImpl.getMixedForYou()` nạp sẵn `cookie` / `authUser` / `pageId` nếu `loggedIn == TRUE` và `youTube.cookie` còn trống (tránh race `401` khi mở app lạnh).
+- **`PlaylistIntent.kt`:** lưu bền `seen_playlist_request_ids` bằng `SharedPreferences` (chống phát lặp sau khi app bị đóng).
+
+
