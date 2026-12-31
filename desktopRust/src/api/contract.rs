@@ -269,6 +269,7 @@ fn answers() -> Vec<(&'static str, &'static str, Lacking)> {
         "SyncSettingsDto" => models::sync::OtherSettings,
         "SyncPeerDto" => models::sync::Peer,
         "PendingLoginsDto" => models::sync::PendingLogins,
+        "RemotePlaybackDto" => super::sync::RemotePlayback,
         "TasteAnswerDto" => models::taste::Answer,
         "TastePreviewDto" => models::taste::Preview,
         "TasteDto" => models::taste::Taste,

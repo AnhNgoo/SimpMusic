@@ -1667,6 +1667,15 @@
     <string name="device_audio_empty">No local audio files found (grant audio permission on Android, or place audio files in your Music folder on Desktop).</string>
     <string name="device_audio_grant_permission">Grant audio permission</string>
     <string name="playlist_youtube_sign_in_hint">Sign in to YouTube in Settings to see and save to your YouTube playlists.</string>
+    <string name="crossfade_cover_ui">Dual-cover crossfade animation</string>
+    <string name="crossfade_cover_ui_description">Show outgoing and incoming covers side by side with a glowing blend bridge during crossfade</string>
+    <string name="sync_devices_title">Devices &amp; Sync</string>
+    <string name="sync_playback_listening_on">Playing on %1$s</string>
+    <string name="sync_playback_continue">Continue listening here</string>
+    <string name="sync_playback_send_here">Transfer playback here</string>
+    <string name="sync_playback_remote_empty">No paired device is currently playing</string>
+    <string name="sync_all_in_one_hint">One QR pair syncs accounts, library, settings, and live playback handoff on the same Wi-Fi.</string>
+    <string name="delete_search_history_item">Remove search item</string>
     <string name="flow_moods_title">Flow &amp; Mixes</string>
     <string name="flow_mood_focus">Focus</string>
     <string name="flow_mood_chill">Chill</string>

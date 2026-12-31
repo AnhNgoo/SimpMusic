@@ -25,6 +25,8 @@ import com.maxrave.data.mediaservice.OutputChoice
 import com.maxrave.data.mediaservice.QueueStarter
 import com.maxrave.domain.data.entities.NewFormatEntity
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.data.model.librarysync.PlaybackHandoffBus
+import com.maxrave.domain.data.model.librarysync.PlaybackSnapshot
 import com.maxrave.domain.data.model.download.DownloadProgress
 import com.maxrave.domain.data.model.mediaService.QueueSource
 import com.maxrave.domain.data.player.AppOnScreen
@@ -206,7 +208,22 @@ internal class PlayerBridge(
         scope.launch {
             combine(handler.nowPlayingState, handler.controlState, handler.queueData, format, LiveStreamRegistry.liveVideoIds) { state, controls, queue, format, liveIds ->
                 playerDto(state, controls, queue, format, liveIds)
-            }.collect { _player.value = it }
+            }.collect { dto ->
+                _player.value = dto
+                PlaybackHandoffBus.updateLocal(
+                    PlaybackSnapshot(
+                        deviceName = System.getProperty("os.name").orEmpty().ifBlank { "Desktop" },
+                        videoId = dto.videoId.orEmpty(),
+                        title = dto.title,
+                        artists = dto.artists,
+                        artworkUrl = dto.artworkUrl,
+                        positionMs = _timeline.value.positionMs,
+                        durationMs = _timeline.value.durationMs,
+                        isPlaying = dto.isPlaying,
+                        updatedAtMs = System.currentTimeMillis(),
+                    ),
+                )
+            }
         }
         scope.launch {
             // The player's own place in the queue has no flow: it moves with the song, the shuffle and the queue.
@@ -535,6 +552,7 @@ private fun playerDto(
         hasPrevious = controls.isPreviousAvailable,
         volume = controls.volume,
         isCrossfading = controls.isCrossfading,
+        crossfadeProgress = controls.crossfadeProgress,
         isLive = id != null && id in liveIds,
         queueId = queue?.data?.playlistId?.removePrefix("VL"),
         bitrate = currentFormat?.bitrate,

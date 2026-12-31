@@ -118,12 +118,19 @@ fn content(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
-    match style {
+    let body = match style {
         Style::Classic => classic::content(now, width, window, cx),
         Style::SoundCloud => cx.global::<Player>().soundcloud.clone().into_any_element(),
         Style::Expressive => cx.global::<Player>().expressive.clone().into_any_element(),
         Style::AppleMusic => cx.global::<Player>().apple.clone().into_any_element(),
-    }
+    };
+    let overlay = covers::hero_overlay(now, width, cx);
+    div()
+        .relative()
+        .size_full()
+        .child(body)
+        .children(overlay)
+        .into_any_element()
 }
 
 /// The song's title with what can be done to it, as the style draws them, for the page its lyrics have to themselves.

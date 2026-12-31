@@ -58,6 +58,99 @@ impl Covers {
     }
 }
 
+use super::NowPlaying;
+use crate::{
+    artwork::Picture,
+    models::settings::keys,
+    ui::session,
+};
+use gpui_kit::{prelude::*, *};
+
+/// Full-size side-by-side dual-cover overlay inspired by Nhac Nheo (baotrq/project-2b).
+/// Driven by real audio blend progress (0..1) and gated by `keys::CROSSFADE_COVER_UI`.
+pub(super) fn hero_overlay(now: &Entity<NowPlaying>, width: f32, cx: &mut App) -> Option<AnyElement> {
+    let enabled = crate::ui::pages::settings::store::store(cx)
+        .read(cx)
+        .settings
+        .as_ref()
+        .is_none_or(|settings| settings.on(keys::CROSSFADE_COVER_UI));
+    let state = now.read(cx);
+    if !enabled || !state.player.is_crossfading || state.shows_video() {
+        return None;
+    }
+    let [Some(outgoing), Some(incoming)] = state.covers.pair.clone() else {
+        return None;
+    };
+    let p = state.player.crossfade_progress.clamp(0., 1.);
+    let split = if p < 0.22 {
+        p / 0.22
+    } else if p > 0.78 {
+        ((1. - p) / 0.22).clamp(0., 1.)
+    } else {
+        1.
+    };
+    let side = (width * 0.42).clamp(110., 190.);
+    let gap = 16. * split;
+    let out_alpha = (1. - ((p - 0.55) / 0.45).clamp(0., 1.)).clamp(0., 1.);
+    let in_alpha = (0.4 + 0.6 * p).clamp(0., 1.);
+    let art = session::artwork(cx);
+    let accent = state.accent();
+    let cover_card = |id: &'static str, url: String, size: f32, alpha: f32| {
+        crate::components::now_playing::cover(
+            id,
+            Picture::Remote(art.clone(), url.into()),
+            size,
+            crate::components::now_playing::Sleeve::Square,
+            accent,
+        )
+        .opacity(alpha)
+    };
+    Some(
+        div()
+            .absolute()
+            .top(px(72.))
+            .left_0()
+            .right_0()
+            .h(px(side + 48.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .relative()
+                    .flex()
+                    .items_center()
+                    .gap(px(gap))
+                    .child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .rounded(px(32.))
+                            .bg(accent.opacity(0.30 * split)),
+                    )
+                    .child(cover_card(
+                        "crossfade-hero-outgoing",
+                        outgoing,
+                        side * (0.9 + 0.1 * (1. - p)),
+                        out_alpha,
+                    ))
+                    .child(
+                        div()
+                            .size(px(12. + 10. * split))
+                            .rounded_full()
+                            .bg(accent.opacity(0.75 * split)),
+                    )
+                    .child(cover_card(
+                        "crossfade-hero-incoming",
+                        incoming,
+                        side * (0.85 + 0.2 * p),
+                        in_alpha,
+                    )),
+            )
+            .into_any_element(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -73,7 +166,7 @@ mod tests {
         covers.pair.iter().flatten().cloned().collect()
     }
 
-    #[test]
+    #[::core::prelude::v1::test]
     fn both_covers_stay_through_the_change_of_song() {
         let mut both = Covers::default();
         both.update(false, Some("a"), covers(0));
@@ -86,7 +179,7 @@ mod tests {
         assert_eq!(pair(&both), "bc", "the next one");
     }
 
-    #[test]
+    #[::core::prelude::v1::test]
     fn a_song_that_changes_with_the_announcement_still_shows_the_one_before() {
         let mut both = Covers::default();
         both.update(false, Some("a"), covers(0));

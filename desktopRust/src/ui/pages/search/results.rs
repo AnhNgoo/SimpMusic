@@ -141,7 +141,35 @@ impl SearchPage {
             let made_from = (Rc::as_ptr(&found), index);
             let (found, selection, weak) = (found.clone(), selection.clone(), weak.clone());
             let build = move |window: &mut Window, cx: &mut App| {
-                result(&found[index], index, &selection, &weak, window, cx)
+                let row = result(&found[index], index, &selection, &weak, window, cx);
+                if index == 0 {
+                    div()
+                        .w_full()
+                        .flex()
+                        .flex_col()
+                        .gap(px(4.))
+                        .child(
+                            div().px(px(16.)).pt(px(6.)).child(
+                                Text::new(t!(top_result))
+                                    .role(Role::LabelLarge)
+                                    .bold()
+                                    .color(crate::theme::Theme::current(cx).scheme.primary),
+                            ),
+                        )
+                        .child(
+                            div()
+                                .mx(px(10.))
+                                .rounded(px(14.))
+                                .bg(crate::theme::Theme::current(cx)
+                                    .scheme
+                                    .surface_container_high
+                                    .opacity(0.6))
+                                .child(row),
+                        )
+                        .into_any_element()
+                } else {
+                    row
+                }
             };
             kept(("kept-result", index), keep, made_from, window, cx, build)
         });

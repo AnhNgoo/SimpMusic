@@ -168,6 +168,7 @@ internal data class PlayerDto(
     val hasPrevious: Boolean,
     val volume: Float,
     val isCrossfading: Boolean,
+    val crossfadeProgress: Float = 0f,
     val isLive: Boolean,
     val queueId: String?,
     val bitrate: Int?,

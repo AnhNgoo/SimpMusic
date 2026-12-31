@@ -390,6 +390,8 @@ import simpmusic.composeapp.generated.resources.crossfade_description
 import simpmusic.composeapp.generated.resources.crossfade_dj_mode
 import simpmusic.composeapp.generated.resources.crossfade_dj_mode_description
 import simpmusic.composeapp.generated.resources.crossfade_duration
+import simpmusic.composeapp.generated.resources.crossfade_cover_ui
+import simpmusic.composeapp.generated.resources.crossfade_cover_ui_description
 import simpmusic.composeapp.generated.resources.crossfade_skip_album
 import simpmusic.composeapp.generated.resources.crossfade_skip_album_description
 import simpmusic.composeapp.generated.resources.custom_ai_model_id
@@ -2194,6 +2196,31 @@ fun SettingScreen(
                                     },
                                 smallSubtitle = true,
                                 switch = ((crossfadeSkipAlbum) to { viewModel.setCrossfadeSkipAlbum(it) }),
+                                isEnable = !castState.isRemote,
+                            )
+                            val crossfadeUiStore: DataStoreManager = koinInject()
+                            val crossfadeCoverUiEnabled by crossfadeUiStore
+                                .getString("crossfade_cover_ui")
+                                .map { it != DataStoreManager.FALSE }
+                                .collectAsStateWithLifecycle(initialValue = true)
+                            SettingItem(
+                                title = stringResource(Res.string.crossfade_cover_ui),
+                                subtitle =
+                                    if (castState.isRemote) {
+                                        stringResource(Res.string.not_available_while_casting)
+                                    } else {
+                                        stringResource(Res.string.crossfade_cover_ui_description)
+                                    },
+                                smallSubtitle = true,
+                                switch =
+                                    (crossfadeCoverUiEnabled to { enabled ->
+                                        coroutineScope.launch {
+                                            crossfadeUiStore.putString(
+                                                "crossfade_cover_ui",
+                                                if (enabled) DataStoreManager.TRUE else DataStoreManager.FALSE,
+                                            )
+                                        }
+                                    }),
                                 isEnable = !castState.isRemote,
                             )
     //                        }

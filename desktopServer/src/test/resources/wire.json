@@ -4482,12 +4482,15 @@
             "hasPrevious": true,
             "volume": 1.5,
             "isCrossfading": true,
+            "crossfadeProgress": 1.5,
             "isLive": true,
             "queueId": "2026-12-25T10:00:00",
             "bitrate": 1,
             "sampleRate": 1
         },
-        "optional": [],
+        "optional": [
+            ".crossfadeProgress"
+        ],
         "nullable": [
             ".videoId",
             ".artworkUrl",
@@ -5119,6 +5122,33 @@
         "optional": [],
         "nullable": [
             ".releaseTime"
+        ]
+    },
+    "RemotePlaybackDto": {
+        "sample": {
+            "deviceName": "2026-12-25T10:00:00",
+            "videoId": "2026-12-25T10:00:00",
+            "title": "2026-12-25T10:00:00",
+            "artists": [
+                "2026-12-25T10:00:00"
+            ],
+            "artworkUrl": "2026-12-25T10:00:00",
+            "positionMs": 1,
+            "durationMs": 1,
+            "isPlaying": true
+        },
+        "optional": [
+            ".deviceName",
+            ".videoId",
+            ".title",
+            ".artists",
+            ".artworkUrl",
+            ".positionMs",
+            ".durationMs",
+            ".isPlaying"
+        ],
+        "nullable": [
+            ".artworkUrl"
         ]
     },
     "RemoveRowDto": {

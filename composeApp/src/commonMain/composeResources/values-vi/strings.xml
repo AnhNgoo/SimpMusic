@@ -1649,6 +1649,15 @@
     <string name="device_audio_empty">Không tìm thấy file nhạc cục bộ (hãy cấp quyền đọc âm thanh trên Android, hoặc chép nhạc vào thư mục Music trên Desktop).</string>
     <string name="device_audio_grant_permission">Cấp quyền đọc nhạc trên máy</string>
     <string name="playlist_youtube_sign_in_hint">Nếu muốn lưu vào danh sách phát YouTube, hãy đăng nhập YouTube trong Cài đặt.</string>
+    <string name="crossfade_cover_ui">Hiệu ứng 2 ảnh bìa khi chuyển bài</string>
+    <string name="crossfade_cover_ui_description">Tách đôi ảnh bìa bài cũ và bài mới với ánh sáng chuyển màu khi chuyển bài mượt mà</string>
+    <string name="sync_devices_title">Thiết bị &amp; Đồng bộ</string>
+    <string name="sync_playback_listening_on">Đang phát trên %1$s</string>
+    <string name="sync_playback_continue">Tiếp tục nghe tại đây</string>
+    <string name="sync_playback_send_here">Chuyển phát sang máy này</string>
+    <string name="sync_playback_remote_empty">Chưa có thiết bị nào đang phát nhạc</string>
+    <string name="sync_all_in_one_hint">Một lần quét QR đồng bộ tài khoản, thư viện, cài đặt và tiếp tục bài đang nghe trong cùng mạng Wi-Fi.</string>
+    <string name="delete_search_history_item">Xóa mục tìm kiếm</string>
     <string name="flow_moods_title">Dòng chảy tâm trạng</string>
     <string name="flow_mood_focus">Tập trung</string>
     <string name="flow_mood_chill">Thư giãn</string>

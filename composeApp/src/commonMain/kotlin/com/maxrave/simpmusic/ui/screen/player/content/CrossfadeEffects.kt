@@ -373,3 +373,123 @@ private val BACK_X = 4.dp
 private val FRONT_X = 16.dp
 private val PARTED_X = COVER_SIZE + 2.dp
 private val COVERS_WIDTH = PARTED_X + COVER_SIZE
+
+/**
+ * Full-size side-by-side dual-cover crossfade stage inspired by Nhac Nheo (baotrq/project-2b) and
+ * Apple Music AutoMix. Driven by the real audio blend [progress] (0f..1f) so the two covers split
+ * apart, exchange glowing colour sparks, and zoom the incoming cover smoothly back to full size.
+ */
+@Composable
+internal fun CrossfadeHeroOverlay(
+    enabled: Boolean,
+    crossfading: Boolean,
+    progress: Float,
+    outgoingCover: String?,
+    incomingCover: String?,
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    if (!enabled || !crossfading || outgoingCover.isNullOrBlank() || incomingCover.isNullOrBlank()) return
+    val p = progress.coerceIn(0f, 1f)
+    // Open phase (0..0.22), blend phase (0.22..0.78), settle phase (0.78..1.0).
+    val split =
+        when {
+            p < 0.22f -> FastOutSlowInEasing.transform(p / 0.22f)
+            p > 0.78f -> FastOutSlowInEasing.transform(((1f - p) / 0.22f).coerceIn(0f, 1f))
+            else -> 1f
+        }
+    val outgoingAlpha = (1f - ((p - 0.55f) / 0.45f).coerceIn(0f, 1f)) * (0.55f + 0.45f * (1f - p))
+    val incomingAlpha = (0.35f + 0.65f * p).coerceIn(0f, 1f)
+    val glowAlpha = (split * 0.85f).coerceIn(0f, 0.85f)
+    val light = remember(accentColor) { accentColor.toLight() }
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
+
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier = modifier,
+        contentAlignment = Alignment.Center,
+    ) {
+        val heroW = maxWidth
+        val heroSize = minOf(maxWidth, maxHeight)
+        val outSize = lerp(heroSize * 0.86f, heroSize * 0.50f, split)
+        val inSize = lerp(heroSize * 0.50f, heroSize * 0.92f, ((p - 0.6f) / 0.4f).coerceIn(0f, 1f))
+        val spreadX = lerp(0.dp, heroW * 0.24f, split)
+
+        // Glowing particle bridge flowing left (outgoing) -> right (incoming).
+        androidx.compose.foundation.Canvas(
+            modifier =
+                Modifier
+                    .size(width = heroW, height = heroSize * 0.68f)
+                    .graphicsLayer { alpha = glowAlpha },
+        ) {
+            val cy = size.height / 2f
+            val leftX = size.width * 0.30f
+            val rightX = size.width * 0.70f
+            drawRect(
+                brush =
+                    Brush.horizontalGradient(
+                        colors = listOf(Color.Transparent, light.copy(alpha = 0.35f), accentColor.copy(alpha = 0.55f), light.copy(alpha = 0.45f), Color.Transparent),
+                        startX = leftX - 40f,
+                        endX = rightX + 40f,
+                    ),
+                topLeft = Offset(0f, cy - size.height * 0.22f),
+                size = Size(size.width, size.height * 0.44f),
+            )
+            // 7 subtle travelling sparks locked to real fade progress.
+            for (i in 0 until 7) {
+                val phase = (p * 1.6f + i * 0.14f) % 1f
+                val sx = leftX + (rightX - leftX) * phase
+                val wave = kotlin.math.sin((phase * kotlin.math.PI).toFloat())
+                val sy = cy + kotlin.math.sin(((phase * 2.5f + i) * kotlin.math.PI).toFloat()) * (size.height * 0.14f)
+                val radius = (3.5f + 5.5f * wave) * density
+                drawCircle(
+                    color = lerp(light, Color.White, wave * 0.6f).copy(alpha = (0.35f + 0.65f * wave) * glowAlpha),
+                    radius = radius,
+                    center = Offset(sx, sy),
+                )
+            }
+        }
+
+        // Outgoing cover (left).
+        AsyncImage(
+            model =
+                ImageRequest
+                    .Builder(LocalPlatformContext.current)
+                    .data(outgoingCover)
+                    .diskCachePolicy(CachePolicy.ENABLED)
+                    .diskCacheKey(outgoingCover + "BIGGER")
+                    .build(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier =
+                Modifier
+                    .size(outSize)
+                    .graphicsLayer {
+                        translationX = -spreadX.toPx() * (1f - ((p - 0.78f) / 0.22f).coerceIn(0f, 1f))
+                        alpha = outgoingAlpha.coerceIn(0f, 1f)
+                        rotationZ = -4.5f * split
+                    }.clip(shape),
+        )
+
+        // Incoming cover (right -> expands smoothly into full centre).
+        AsyncImage(
+            model =
+                ImageRequest
+                    .Builder(LocalPlatformContext.current)
+                    .data(incomingCover)
+                    .diskCachePolicy(CachePolicy.ENABLED)
+                    .diskCacheKey(incomingCover + "BIGGER")
+                    .build(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier =
+                Modifier
+                    .size(inSize)
+                    .graphicsLayer {
+                        val settle = ((p - 0.78f) / 0.22f).coerceIn(0f, 1f)
+                        translationX = spreadX.toPx() * (1f - settle)
+                        alpha = incomingAlpha
+                        rotationZ = 4.5f * split * (1f - settle)
+                    }.clip(shape),
+        )
+    }
+}

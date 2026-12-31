@@ -130,6 +130,7 @@ internal val settingsTable: List<Setting> =
         whole("crossfade_duration", { crossfadeDuration }, { setCrossfadeDuration(it) }),
         switch("crossfade_dj_mode", { crossfadeDjMode }, { setCrossfadeDjMode(it) }),
         switch("crossfade_skip_album", { crossfadeSkipAlbum }, { setCrossfadeSkipAlbum(it) }),
+        stored("crossfade_cover_ui", byDefault = true),
         switch("local_tracking", { localTrackingEnabled }, { setLocalTrackingEnabled(it) }),
         flag("prefer_word_synced_lyrics", { preferWordSyncedLyrics }, { setPreferWordSyncedLyrics(it) }),
         whole("lyrics_offset_ms", { lyricsOffsetMs }, { setLyricsOffsetMs(it) }),

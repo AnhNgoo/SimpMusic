@@ -159,6 +159,11 @@ fn crossfade(group: SettingGroup, rows: &Rows) -> SettingGroup {
                     t!(crossfade_skip_album),
                     t!(crossfade_skip_album_description),
                 ),
+                small(
+                    keys::CROSSFADE_COVER_UI,
+                    t!(crossfade_cover_ui),
+                    t!(crossfade_cover_ui_description),
+                ),
             ],
             None,
         )

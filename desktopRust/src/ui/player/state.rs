@@ -65,7 +65,7 @@ pub struct NowPlaying {
     /// Whether they do so to the beat ("Pulse to the beat").
     pub background_pulses: bool,
     pub(super) open: bool,
-    covers: Covers,
+    pub(super) covers: Covers,
     seek: Seek,
     /// The revision of the queue that `tracks` holds.
     loaded: u64,

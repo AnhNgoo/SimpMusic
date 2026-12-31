@@ -48,6 +48,8 @@ pub(super) struct PairedPhones {
     state: LibrarySync,
     /// The phone about to be removed, and whether that is still being asked.
     removing: Option<(Peer, bool)>,
+    remote: Option<api::sync::RemotePlayback>,
+    _remote_task: Task<()>,
 }
 
 impl PairedPhones {
@@ -61,17 +63,35 @@ impl PairedPhones {
             }
         })
         .detach();
-        let dialog = Self {
+        let mut dialog = Self {
             open: true,
             state: host.read(cx).library_sync.clone(),
             removing: None,
+            remote: None,
+            _remote_task: Task::ready(()),
         };
+        dialog.refresh_remote(cx);
         // It may take a while on Windows, and nothing waits for it.
         post(api::sync::check_network, cx);
         if dialog.state.peers.is_empty() {
             dialog.pair(cx);
         }
         dialog
+    }
+
+    fn refresh_remote(&mut self, cx: &mut Context<Self>) {
+        let Some(client) = session::client(cx) else {
+            return;
+        };
+        let request = api::sync::remote_playback(&client);
+        self._remote_task = cx.spawn(async move |this, cx| {
+            if let Ok(remote) = request.await {
+                let _ = this.update(cx, |dialog, cx| {
+                    dialog.remote = (!remote.video_id.is_empty()).then_some(remote);
+                    cx.notify();
+                });
+            }
+        });
     }
 
     fn pair(&self, cx: &mut Context<Self>) {
@@ -149,10 +169,11 @@ impl Render for PairedPhones {
         };
         let body = Body {
             state: self.state.clone(),
+            remote: self.remote.clone(),
             dialog: cx.weak_entity(),
             now: jiff::Timestamp::now().as_millisecond(),
         };
-        let mut dialog = AlertDialog::new("library-sync-dialog", t!(library_sync_title))
+        let mut dialog = AlertDialog::new("library-sync-dialog", t!(sync_devices_title))
             .open(self.open)
             .on_dismiss(act(Self::close))
             .on_closed(move |_, cx| gone(id, cx))
@@ -193,6 +214,7 @@ impl Render for PairedPhones {
 #[derive(Clone, IntoElement)]
 struct Body {
     state: LibrarySync,
+    remote: Option<api::sync::RemotePlayback>,
     dialog: WeakEntity<PairedPhones>,
     now: i64,
 }
@@ -282,7 +304,76 @@ impl Body {
                 settle(true),
             )
         });
+        let remote_card = self.remote.as_ref().map(|remote| {
+            let track = crate::models::track::Track {
+                album: None,
+                artists: Some(
+                    remote
+                        .artists
+                        .iter()
+                        .map(|name| crate::models::track::Artist {
+                            id: None,
+                            name: name.clone(),
+                        })
+                        .collect(),
+                ),
+                duration: None,
+                duration_seconds: Some((remote.duration_ms / 1000) as i32),
+                is_available: true,
+                is_explicit: false,
+                like_status: None,
+                thumbnails: remote.artwork_url.as_ref().map(|url| {
+                    vec![crate::models::track::Thumbnail {
+                        height: 544,
+                        width: 544,
+                        url: url.clone(),
+                    }]
+                }),
+                title: remote.title.clone(),
+                video_id: remote.video_id.clone(),
+                video_type: None,
+                category: None,
+                feedback_tokens: None,
+                result_type: None,
+                year: None,
+                views: None,
+                queue_source: crate::models::track::QueueSource::default(),
+                row_id: 0,
+                row: None,
+            };
+            let artists = remote.artists.join(", ");
+            let label = t!(sync_playback_listening_on, remote.device_name.as_str());
+            let dialog = self.dialog.clone();
+            div()
+                .w_full()
+                .rounded(px(14.))
+                .p(px(12.))
+                .bg(rgba(0x1f2937aa))
+                .flex()
+                .flex_col()
+                .gap(px(6.))
+                .child(Text::new(label).role(Role::LabelLarge))
+                .child(
+                    Text::new(if artists.is_empty() {
+                        remote.title.clone()
+                    } else {
+                        format!("{} — {artists}", remote.title)
+                    })
+                    .role(Role::BodyMedium),
+                )
+                .child(
+                    crate::components::button::Button::new(
+                        "sync-playback-continue",
+                        t!(sync_playback_continue),
+                    )
+                    .on_click(move |_, _, cx| {
+                        crate::ui::play::radio(track.clone(), cx);
+                        let _ = dialog.update(cx, |dialog, cx| dialog.close(cx));
+                    }),
+                )
+        });
         column
+            .children(remote_card)
             .children(peers)
             .children(settings)
             .children(blocked)
@@ -290,6 +381,7 @@ impl Body {
                 (self.state.problem == Some(Problem::PortInUse))
                     .then(|| ProblemBox::new(t!(library_sync_port_in_use))),
             )
+            .child(Text::new(t!(sync_all_in_one_hint)).role(Role::BodySmall))
             .child(Text::new(t!(library_sync_desktop_footer)).role(Role::BodySmall))
     }
 }

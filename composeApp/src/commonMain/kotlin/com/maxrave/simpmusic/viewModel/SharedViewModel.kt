@@ -53,6 +53,8 @@ import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.entities.SongInfoEntity
 import com.maxrave.domain.data.entities.TranslatedLyricsEntity
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.data.model.librarysync.PlaybackHandoffBus
+import com.maxrave.domain.data.model.librarysync.PlaybackSnapshot
 import com.maxrave.domain.data.model.mediaService.QueueSource
 import com.maxrave.domain.data.model.canvas.CanvasResult
 import com.maxrave.domain.data.model.download.DownloadProgress
@@ -941,10 +943,27 @@ class SharedViewModel(
                     mediaPlayerHandler.controlState.collectLatest {
                         Logger.w(tag, "ControlState is $it")
                         _controllerState.value = it
-                        // Propagate crossfade state to timeline so UI can react
+                        // Propagate crossfade state and live blend progress to timeline so UI reacts in lockstep
                         _timeline.update { timeline ->
-                            timeline.copy(isCrossfading = it.isCrossfading)
+                            timeline.copy(
+                                isCrossfading = it.isCrossfading,
+                                crossfadeProgress = if (it.isCrossfading) it.crossfadeProgress else 0f,
+                            )
                         }
+                        val data = _nowPlayingScreenData.value
+                        val tl = _timeline.value
+                        PlaybackHandoffBus.updateLocal(
+                            PlaybackSnapshot(
+                                deviceName = "AG Player",
+                                videoId = mediaPlayerHandler.nowPlayingState.value.mediaItem.mediaId,
+                                title = data.nowPlayingTitle,
+                                artists = data.artistName.split(",").map { name -> name.trim() }.filter { name -> name.isNotEmpty() },
+                                artworkUrl = data.thumbnailURL,
+                                positionMs = tl.current,
+                                durationMs = tl.total,
+                                isPlaying = it.isPlaying,
+                            ),
+                        )
                     }
                 }
             val sleepTimerJob =

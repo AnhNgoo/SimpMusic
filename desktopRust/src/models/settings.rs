@@ -122,6 +122,7 @@ pub mod keys {
         CROSSFADE_DURATION: Whole = "crossfade_duration",
         CROSSFADE_DJ_MODE: Switch = "crossfade_dj_mode",
         CROSSFADE_SKIP_ALBUM: Switch = "crossfade_skip_album",
+        CROSSFADE_COVER_UI: Switch = "crossfade_cover_ui",
         LOCAL_TRACKING: Switch = "local_tracking",
         PREFER_WORD_SYNCED: Switch = "prefer_word_synced_lyrics",
         LYRICS_OFFSET: Whole = "lyrics_offset_ms",

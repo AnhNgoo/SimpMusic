@@ -41,6 +41,8 @@ pub struct Player {
     pub has_previous: bool,
     pub volume: f32,
     pub is_crossfading: bool,
+    #[serde(default)]
+    pub crossfade_progress: f32,
     pub is_live: bool,
     pub queue_id: Option<String>,
     pub bitrate: Option<u32>,

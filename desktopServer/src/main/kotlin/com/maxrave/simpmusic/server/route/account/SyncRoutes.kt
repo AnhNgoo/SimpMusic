@@ -26,6 +26,7 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.maxrave.domain.data.model.librarysync.LibrarySyncPairingState
 import com.maxrave.domain.data.model.librarysync.LibrarySyncState
 import com.maxrave.domain.data.model.librarysync.PendingSettings
+import com.maxrave.domain.data.model.librarysync.PlaybackHandoffBus
 import com.maxrave.domain.data.model.librarysync.ReceivedLogins
 import com.maxrave.domain.data.model.loginsync.LoginSyncHostState
 import com.maxrave.domain.data.model.loginsync.NetAddress
@@ -45,6 +46,8 @@ import com.maxrave.simpmusic.server.http.SyncSettingsDto
 import com.maxrave.simpmusic.server.http.decodeBody
 import com.maxrave.simpmusic.server.http.postCommand
 import io.ktor.server.routing.Route
+import io.ktor.server.routing.get
+import com.maxrave.simpmusic.server.http.respondJson
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -55,6 +58,18 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 internal data class SyncPeerIdDto(val id: String)
+
+@Serializable
+internal data class RemotePlaybackDto(
+    val deviceName: String = "",
+    val videoId: String = "",
+    val title: String = "",
+    val artists: List<String> = emptyList(),
+    val artworkUrl: String? = null,
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
+    val isPlaying: Boolean = false,
+)
 
 private fun NetAddress.toDto() = SyncAddressDto(interfaceName, ip)
 
@@ -139,4 +154,23 @@ internal fun Route.syncRoutes(scope: CoroutineScope, logins: LoginSyncHostReposi
         }
     }
     postCommand("/library-sync/logins") { library.answerLogins(it.decodeBody<SettingSwitchDto>().enabled) }
+    get("/library-sync/playback") {
+        val remote = PlaybackHandoffBus.remote.value
+        call.respondJson(
+            if (remote != null && remote.hasTrack) {
+                RemotePlaybackDto(
+                    deviceName = remote.deviceName,
+                    videoId = remote.videoId,
+                    title = remote.title,
+                    artists = remote.artists,
+                    artworkUrl = remote.artworkUrl,
+                    positionMs = remote.positionMs,
+                    durationMs = remote.durationMs,
+                    isPlaying = remote.isPlaying,
+                )
+            } else {
+                RemotePlaybackDto()
+            },
+        )
+    }
 }

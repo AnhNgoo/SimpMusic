@@ -73,3 +73,21 @@ pub fn answer_settings(client: &Client, take: bool) -> Request<()> {
 pub fn answer_logins(client: &Client, take: bool) {
     client.play("/library-sync/logins", json!({ "enabled": take }));
 }
+
+#[derive(Clone, Debug, Default, serde::Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RemotePlayback {
+    pub device_name: String,
+    pub video_id: String,
+    pub title: String,
+    pub artists: Vec<String>,
+    pub artwork_url: Option<String>,
+    pub position_ms: i64,
+    pub duration_ms: i64,
+    pub is_playing: bool,
+}
+
+/// Active track currently playing on a paired phone, if any.
+pub fn remote_playback(client: &Client) -> Request<RemotePlayback> {
+    client.get("/library-sync/playback", &[])
+}

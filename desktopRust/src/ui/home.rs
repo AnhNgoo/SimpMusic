@@ -631,6 +631,7 @@ impl Render for Home {
                     let (row, art, client) = (row.clone(), art.clone(), client.clone());
                     let (background, account) = (background.clone(), account.clone());
                     let list_state = state.clone();
+                    let home_weak = weak.clone();
                     kept(
                         ("kept-shelf", index),
                         Keep {
@@ -648,7 +649,7 @@ impl Render for Home {
                         window,
                         cx,
                         move |window, cx| {
-                            shelf(
+                            let content = shelf(
                                 row.clone(),
                                 index,
                                 background.as_deref(),
@@ -661,7 +662,74 @@ impl Render for Home {
                                 window,
                                 cx,
                             )
-                            .into_any_element()
+                            .into_any_element();
+                            if index != 0 {
+                                return content;
+                            }
+                            let home = home_weak.clone();
+                            let flow_cards: [(usize, &str, u32, u32); 6] = [
+                                (9, t!(flow_mood_focus), 0x0E7490, 0x1E3A8A),
+                                (0, t!(flow_mood_chill), 0x047857, 0x0F766E),
+                                (8, t!(flow_mood_drive), 0x4338CA, 0x6D28D9),
+                                (6, t!(flow_mood_workout), 0xB91C1C, 0xEA580C),
+                                (7, t!(flow_mood_party), 0x9D174D, 0x7E22CE),
+                                (1, t!(flow_mood_sleep), 0x1E293B, 0x334155),
+                            ];
+                            let strip = div()
+                                .id("home-flow-moods")
+                                .pt(px(HEADER + 8.))
+                                .pb(px(8.))
+                                .px(px(24.))
+                                .flex()
+                                .flex_col()
+                                .gap(px(8.))
+                                .child(
+                                    crate::components::text::Text::new(t!(flow_moods_title))
+                                        .role(crate::theme::typography::Role::TitleMedium)
+                                        .color(Theme::current(cx).scheme.on_background),
+                                )
+                                .child(
+                                    div()
+                                        .flex()
+                                        .flex_wrap()
+                                        .gap(px(8.))
+                                        .children(flow_cards.into_iter().map(
+                                            |(mood_idx, label, start_hex, end_hex)| {
+                                                let home = home.clone();
+                                                div()
+                                                    .id(("flow-mood", mood_idx))
+                                                    .cursor_pointer()
+                                                    .rounded(px(12.))
+                                                    .px(px(16.))
+                                                    .py(px(10.))
+                                                    .bg(linear_gradient(
+                                                        135.,
+                                                        linear_color_stop(rgb(start_hex), 0.),
+                                                        linear_color_stop(rgb(end_hex), 1.),
+                                                    ))
+                                                    .hover(|el| el.opacity(0.9))
+                                                    .on_click(move |_, _, cx| {
+                                                        let _ = home.update(cx, |this, cx| {
+                                                            this.select(Some(mood_idx), cx);
+                                                        });
+                                                    })
+                                                    .child(
+                                                        crate::components::text::Text::new(label)
+                                                            .role(
+                                                                crate::theme::typography::Role::LabelLarge,
+                                                            )
+                                                            .color(white()),
+                                                    )
+                                            },
+                                        )),
+                                );
+                            div()
+                                .w_full()
+                                .flex()
+                                .flex_col()
+                                .child(strip)
+                                .child(content)
+                                .into_any_element()
                         },
                     )
                 } else if index == shelves.len() {

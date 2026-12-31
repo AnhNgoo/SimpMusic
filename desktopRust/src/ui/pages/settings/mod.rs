@@ -40,7 +40,7 @@ pub(in crate::ui::pages) use scrobbling::librefm_callback;
 
 mod services;
 mod sheets;
-mod store;
+pub(crate) mod store;
 
 pub use credits::Credits;
 pub(crate) use interface::synced_ago;
