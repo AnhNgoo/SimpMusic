@@ -29,11 +29,12 @@ pub enum Chip {
     Local,
     Favorite,
     Downloaded,
+    DeviceAudio,
     Podcasts,
 }
 
 impl Chip {
-    pub(super) const ALL: [Self; 8] = [
+    pub(super) const ALL: [Self; 9] = [
         Self::Yours,
         Self::Wrapped,
         Self::Charts,
@@ -41,6 +42,7 @@ impl Chip {
         Self::Local,
         Self::Favorite,
         Self::Downloaded,
+        Self::DeviceAudio,
         Self::Podcasts,
     ];
 
@@ -54,6 +56,7 @@ impl Chip {
             Self::Local => "local_playlist",
             Self::Favorite => "favorite_playlist",
             Self::Downloaded => "downloaded_playlist",
+            Self::DeviceAudio => "device_audio",
             Self::Podcasts => "favorite_podcast",
         }
     }
@@ -75,6 +78,7 @@ impl Chip {
             Self::Local => t!(your_playlists),
             Self::Favorite => t!(favorite_playlists),
             Self::Downloaded => t!(downloaded_playlists),
+            Self::DeviceAudio => t!(device_audio_tab),
             Self::Podcasts => t!(favorite_podcasts),
         }
     }
@@ -104,7 +108,7 @@ mod tests {
     fn youtube_needs_an_account_and_wrapped_needs_tracking() {
         assert_eq!(offered(true, true), Chip::ALL);
         let neither = offered(false, false);
-        assert_eq!(neither.len(), 6);
+        assert_eq!(neither.len(), 7);
         assert!(!neither.contains(&Chip::YouTube) && !neither.contains(&Chip::Wrapped));
         assert!(offered(true, false).contains(&Chip::YouTube));
         assert!(!offered(true, false).contains(&Chip::Wrapped));
@@ -119,5 +123,11 @@ mod tests {
         }
         assert_eq!(Chip::named("youtube_mix_for_you"), Some(Chip::Yours));
         assert_eq!(Chip::named("something_else"), None);
+    }
+
+    #[test]
+    fn on_device_audio_is_available_without_sign_in_or_tracking() {
+        assert_eq!(Chip::named("device_audio"), Some(Chip::DeviceAudio));
+        assert!(offered(false, false).contains(&Chip::DeviceAudio));
     }
 }

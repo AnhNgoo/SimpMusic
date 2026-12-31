@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="copy_appearance_profile">Sao chép hồ sơ giao diện</string>
+    <string name="copy_appearance_profile_description">Sao chép tùy chọn hiển thị và âm lượng dưới dạng JSON</string>
+    <string name="paste_appearance_profile">Khôi phục hồ sơ giao diện</string>
+    <string name="paste_appearance_profile_description">Áp dụng tùy chọn được hỗ trợ từ JSON trong bảng nhớ tạm</string>
+    <string name="invalid_appearance_profile">Bảng nhớ tạm chưa có hồ sơ giao diện được hỗ trợ</string>
+    <string name="play_matching_video">Phát video nhạc tương ứng</string>
+    <string name="no_matching_video">Không tìm thấy video nhạc tương ứng</string>
+    <string name="bass_mono">Gom âm trầm về giữa</string>
+    <string name="bass_mono_description">Gom dải âm dưới 120 Hz về giữa, giữ chi tiết stereo ở dải âm cao hơn.</string>
     <string name="previously_played_in_queue">Đã phát trước đó (%1$d)</string>
     <string name="top_result">Kết quả hàng đầu</string>
     <string name="ag_update_installing">Đang chuẩn bị bản cập nhật trong Windows…</string>

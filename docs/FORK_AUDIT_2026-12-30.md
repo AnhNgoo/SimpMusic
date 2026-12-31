@@ -399,6 +399,23 @@ Nguồn đã đọc đầy đủ: `FORK.md` (`6,252 bytes`) + 18 commit riêng t
 | `baotrq/project-2b b35fd43` | **KHÔNG ÁP DỤNG** | Chỉ áp dụng cho cấu trúc stacked-tab riêng của Nhạc Nhẽo |
 | `baotrq/project-2b 8188416` (Wear OS) | **HOÃN** | Chỉ cần khi người dùng sở hữu đồng hồ Wear OS |
 
+---
+
+## 13. Hoàn thiện Windows Rust UI Parity & chốt nền **`2.9.0` final (`qa-79` → `qa-80`)**
+
+- **`qa-79` (`79` / `2.9.0.13`, App `911ab31c`, Core `3d99081b`):** sửa map lỗi Mix `POST 401` trên `desktopServer` (`BrowseRoutes.kt` + `BrowseRoutesTest.kt`), đưa `OWN_VOLUME`, `IMPORT_MARK_LIKED`, `missingTracks` và `POST /settings/reset-appearance` vào `desktopRust` + `desktopServer`.
+- **`qa-80` (`80` / `2.9.0.14` — bản chốt `2.9.0` trước `3.0.0`):** hoàn tất toàn bộ parity giao diện **Windows Rust/GPUI** + **`core`**:
+  - **Nhạc trên thiết bị (`~/Music`):** thêm tab `DeviceAudio` (`desktopRust/src/ui/pages/library/device_audio.rs`, `DeviceAudioLibrary.kt`, `GET /library/device-audio`, `POST /library/device-audio/play` + `DeviceAudioLibraryTest.kt`).
+  - **Bass Mono `< 120 Hz` DSP trên Desktop:** nối `output_bass_mono` từ `ToneEffects.kt` và `SettingsAudio.kt`/`SettingsTable.kt` vào chuỗi FFmpeg/mpv `outputMixGraph()` (`MpvEffectGraphs.kt` + `ToneGraphsTest.kt`) và công tắc trong `desktopRust/src/ui/pages/settings/effects.rs`.
+  - **Nguồn lời `YouLyPlus` trên Desktop:** bổ sung `youlyplus` vào `desktopRust/src/models/lyrics.rs`, `ui/lyrics/credit.rs`, `ui/pages/settings/lyrics.rs` và tests.
+  - **Hồ sơ giao diện JSON (`AppearanceProfile`) trên Desktop:** sao chép / khôi phục từ clipboard với kiểm tra schema nghiêm ngặt (chỉ ghi các khóa được hỗ trợ, không chứa token) trong `desktopRust/src/ui/pages/settings/interface.rs`.
+  - **Phát MV chính thức & backport chọn nhiều bài (`ca3d9206`):** `GET /search/matching-video`, hành động `menu-matching-video` (`desktopRust/src/ui/menus/song.rs`), `POST /menu/songs` (`playlists.rs`, `selected.rs`, `Menus.kt`, `MenuRoutes.kt`).
+  - **Dọn phiên phát khi đóng player:** chuyển `PlaybackSessionCleanup.kt` sang `core/domain` dùng chung cho `SharedViewModel.kt` và `desktopServer/PlayerBridge.kt` (hết tự khôi phục hàng đợi cũ sau khi đóng trình phát), đồng thời nối `QueueRules.isFiniteQueueSource()` vào cả 3 handler (`Android`, `JVM`, `iOS`).
+  - **Contract Kotlin ↔ Rust:** thêm `Track` vào `WireTest.kt` (`ofCore`) và `contract.rs`, thêm `DeviceAudioPlayDto` vào `wire.json`, sửa parser `DesktopAudioPrefs.OWN_VOLUME` trong `models/settings.rs`.
+  - **Kiểm thử:** Kotlin **558 tests** (`557 PASS`, `1 skip`, `0 fail`, `0 err`) + Rust **454/454 PASS**.
+- **Chuẩn bị tích hợp `3.0.0`:** xem [AG-PLAYER-3.0.0-HANDOFF.md](AG-PLAYER-3.0.0-HANDOFF.md) (tính đến `2026-12-31`, upstream `v2.9.0` = `c2162d54`, `dev` = `ca3d9206`, chưa có tag `3.0.0`).
+
+
 
 
 

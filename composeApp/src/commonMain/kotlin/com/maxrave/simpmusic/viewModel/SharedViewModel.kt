@@ -83,6 +83,7 @@ import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.mediaservice.handler.RepeatState
 import com.maxrave.domain.mediaservice.handler.SimpleMediaState
 import com.maxrave.domain.mediaservice.handler.SleepTimerState
+import com.maxrave.domain.mediaservice.handler.stopAndClearPersistedPlayback
 import com.maxrave.domain.repository.AccountRepository
 import com.maxrave.domain.repository.AiToolsRepository
 import com.maxrave.domain.repository.AlbumRepository

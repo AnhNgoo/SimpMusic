@@ -125,6 +125,18 @@ class SettingsTableTest {
     }
 
     @Test
+    fun bassMonoReachesPlaybackAndHasAStoredSwitch() {
+        val values = quiet + mapOf(
+            "output_mix_enabled" to JsonPrimitive(true),
+            "output_balance" to JsonPrimitive(0f),
+            "output_bass_mono" to JsonPrimitive(true),
+        )
+        assertEquals(OutputMix(mono = false, balance = 0f, bassMono = true), audioEffects(values).output)
+        assertTrue(settingsTable.any { it.key == "output_bass_mono" })
+        assertNull(audioEffects(values + ("output_mix_enabled" to JsonPrimitive(false))).output)
+    }
+
+    @Test
     fun rotationKeepsItsDirectionAndGoesWithItsSwitch() {
         val values =
             mapOf(

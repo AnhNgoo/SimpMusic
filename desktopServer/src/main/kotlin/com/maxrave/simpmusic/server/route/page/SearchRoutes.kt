@@ -19,6 +19,7 @@
 
 package com.maxrave.simpmusic.server.route.page
 
+import com.maxrave.data.repository.pickMatchingMusicVideo
 import com.maxrave.domain.data.entities.SearchHistory
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.mood.Mood
@@ -27,6 +28,8 @@ import com.maxrave.domain.data.model.searchResult.artists.ArtistsResult
 import com.maxrave.domain.data.model.searchResult.playlists.PlaylistsResult
 import com.maxrave.domain.data.model.searchResult.songs.SongsResult
 import com.maxrave.domain.data.model.searchResult.videos.VideosResult
+import com.maxrave.domain.data.player.isDeviceAudioId
+import com.maxrave.ktorext.network.AppNetwork
 import com.maxrave.domain.data.type.PlaylistType
 import com.maxrave.domain.data.type.SearchResultType
 import com.maxrave.domain.manager.DataStoreManager
@@ -160,6 +163,20 @@ internal fun Route.searchRoutes(
 ) {
     get("/search/songs") { call.respondJson(search.getSearchDataSong(call.searchText()).first().requireData().toFound()) }
     get("/search/videos") { call.respondJson(search.getSearchDataVideo(call.searchText()).first().requireData().toFound()) }
+    get("/search/matching-video") {
+        val id = call.request.queryParameters["id"]?.takeUnless { it.isBlank() }
+            ?: throw HttpFailure(HttpStatusCode.BadRequest, "Track ID is required")
+        if (AppNetwork.current.offlineOnly || isDeviceAudioId(id)) {
+            call.respondJson<Track?>(null)
+            return@get
+        }
+        val track = songs.getSongById(id).firstOrNull()?.toTrack()
+            ?: throw HttpFailure(HttpStatusCode.NotFound, "Song not found")
+        val artists = track.artists.orEmpty().map { it.name }.filter { it.isNotBlank() }
+        val query = listOfNotNull(track.title, artists.firstOrNull()).joinToString(" ")
+        val candidates = search.getSearchDataVideo(query).first().requireData().map { it.toTrack() }
+        call.respondJson(pickMatchingMusicVideo(track.title, artists, track.durationSeconds ?: 0, candidates.filter { it.videoId != id }))
+    }
     get("/search/albums") { call.respondJson(search.getSearchDataAlbum(call.searchText()).first().requireData().toFound()) }
     get("/search/artists") { call.respondJson(search.getSearchDataArtist(call.searchText()).first().requireData().toFound()) }
     get("/search/playlists") { call.respondJson(search.getSearchDataPlaylist(call.searchText()).first().requireData().toFound()) }

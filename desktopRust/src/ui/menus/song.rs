@@ -543,6 +543,20 @@ impl Render for SongSheet {
                     },
                 )),
             )
+            .children((menu.now_playing && !song.is_live && !song.video_id.starts_with("device_audio:")).then(|| {
+                SheetRow::new("menu-matching-video", Icon::PlayCircle, t!(play_matching_video))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        post_for(
+                            |client| api::menu::matching_video(client, &this.song.video_id),
+                            cx,
+                            |result, cx| match result {
+                                Some(track) => crate::ui::play::radio(track, cx),
+                                None => session::toast(t!(no_matching_video), cx),
+                            },
+                        );
+                        this.me.close(cx);
+                    }))
+            }))
             .children(menu.now_playing.then(|| {
                 SheetRow::new("menu-lyrics-sources", Icon::Lyrics, t!(lyrics_sources))
                     .on_click(|_, _, cx| lyrics::sources(cx))

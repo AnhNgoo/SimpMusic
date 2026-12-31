@@ -201,7 +201,7 @@ impl LibraryPage {
     /// Reads what a tab shows, as LibraryScreen does each time it comes to that tab.
     pub(super) fn read_list(&mut self, chip: Chip, cx: &mut Context<Self>) {
         match chip {
-            Chip::Yours => {}
+            Chip::Yours | Chip::DeviceAudio => {}
             Chip::YouTube => {
                 if self.lists[&chip].is_empty() {
                     self.lay_out(chip, None);

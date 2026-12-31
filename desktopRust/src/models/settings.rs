@@ -112,6 +112,7 @@ pub mod keys {
         NIGHT_MODE_LEVEL: Text = "night_mode_level",
         OUTPUT_MIX: Switch = "output_mix_enabled",
         OUTPUT_MONO: Switch = "output_mono",
+        OUTPUT_BASS_MONO: Switch = "output_bass_mono",
         OUTPUT_BALANCE: Real = "output_balance",
         SAVE_PLAYBACK_STATE: Switch = "save_playback_state",
         SKIP_DISLIKED: Switch = "skip_disliked_songs",
@@ -398,8 +399,13 @@ mod tests {
                 let key = match rest.strip_prefix('"') {
                     Some(quoted) => quoted.split('"').next().unwrap().to_owned(),
                     None => {
-                        assert!(rest.starts_with("NetworkPrefs.OFFLINE_ONLY"), "{rest:.40}");
-                        "offline_only".to_owned()
+                        if rest.starts_with("NetworkPrefs.OFFLINE_ONLY") {
+                            "offline_only".to_owned()
+                        } else if rest.starts_with("DesktopAudioPrefs.OWN_VOLUME") {
+                            "desktop_own_volume".to_owned()
+                        } else {
+                            panic!("{rest:.40}");
+                        }
                     }
                 };
                 let known = found.insert(key.clone(), (kind.to_owned(), at < shown));

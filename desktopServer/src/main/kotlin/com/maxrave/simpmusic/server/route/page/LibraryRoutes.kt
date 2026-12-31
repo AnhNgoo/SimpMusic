@@ -48,6 +48,10 @@ import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.isRadioPlaylistId
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.simpmusic.server.bridge.shownAccount
+import com.maxrave.simpmusic.server.bridge.PlayerBridge
+import com.maxrave.simpmusic.server.bridge.scanDeviceAudioLibrary
+import com.maxrave.simpmusic.server.bridge.selectDeviceAudioQueue
+import com.maxrave.simpmusic.server.http.HttpFailure
 import com.maxrave.simpmusic.server.http.decodeBody
 import com.maxrave.simpmusic.server.http.postCommand
 import com.maxrave.simpmusic.server.http.requireData
@@ -55,6 +59,9 @@ import com.maxrave.simpmusic.server.http.respondJson
 import io.ktor.server.application.call
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
+import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.lastOrNull
@@ -185,6 +192,9 @@ internal data class LibraryStateDto(
 internal data class LibraryChipDto(val chip: String)
 
 @Serializable
+internal data class DeviceAudioPlayDto(val videoId: String, val query: String = "")
+
+@Serializable
 internal data class LibraryPreviewDto(val count: Int, val covers: List<String>)
 
 @Serializable
@@ -262,7 +272,21 @@ internal fun Route.libraryRoutes(
     listenTogether: ListenTogetherRepository,
     dataStore: DataStoreManager,
     accounts: AccountRepository,
+    player: PlayerBridge,
 ) {
+    get("/library/device-audio") {
+        call.respondJson(withContext(Dispatchers.IO) { scanDeviceAudioLibrary() })
+    }
+    postCommand("/library/device-audio/play") { body ->
+        val request = body.decodeBody<DeviceAudioPlayDto>()
+        if (request.videoId.length > 4096 || request.query.length > 512) {
+            throw HttpFailure(HttpStatusCode.BadRequest, "Local audio selection is too long")
+        }
+        val queue = withContext(Dispatchers.IO) {
+            selectDeviceAudioQueue(scanDeviceAudioLibrary(), request.videoId, request.query)
+        } ?: throw HttpFailure(HttpStatusCode.NotFound, "Local audio file is no longer available. Refresh the library.")
+        player.playQueue(queue)
+    }
     get("/library") {
         val items =
             combine(

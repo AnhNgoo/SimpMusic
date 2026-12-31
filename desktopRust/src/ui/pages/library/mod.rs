@@ -18,6 +18,7 @@
  */
 
 mod chip;
+mod device_audio;
 mod lists;
 mod yours;
 
@@ -48,6 +49,7 @@ use crate::{
     effects,
     icons::Icon,
     models::library_page::{Canvas, Overview, Preview, Recent, State, Wrapped},
+    models::track::Track,
     t,
     theme::{Theme, motion::Motion},
 };
@@ -80,6 +82,7 @@ enum Asked {
     Recent,
     List(Chip),
     Wrapped,
+    DeviceAudio,
 }
 
 /// The Library tab (LibraryScreen).
@@ -101,6 +104,10 @@ pub struct LibraryPage {
     yours: ListState,
     chips: StripScroll,
     canvas_scroll: StripScroll,
+    device_audio: Option<Rc<Vec<Track>>>,
+    device_audio_query: SharedString,
+    device_audio_rows: ListState,
+    device_audio_playing: Task<()>,
     measure: Anchor,
     bar: Anchor,
     bar_height: f32,
@@ -172,6 +179,10 @@ impl LibraryPage {
             yours: fresh_list(),
             chips: StripScroll::default(),
             canvas_scroll: StripScroll::default(),
+            device_audio: None,
+            device_audio_query: SharedString::default(),
+            device_audio_rows: ListState::new(0, ListAlignment::Top, px(60.)),
+            device_audio_playing: Task::ready(()),
             measure: Anchor::default(),
             bar: Anchor::default(),
             bar_height: 0.,
@@ -268,6 +279,9 @@ impl LibraryPage {
     }
 
     fn read_tab(&mut self, cx: &mut Context<Self>) {
+        if self.chip == Chip::DeviceAudio {
+            return self.read_device_audio(cx);
+        }
         if self.chip != Chip::Yours {
             return self.read_list(self.chip, cx);
         }
@@ -455,6 +469,7 @@ impl Render for LibraryPage {
             .children((width > 0.).then(|| {
                 layered(layers, |chip| match chip {
                     Chip::Yours => self.yours_tab(width, cx),
+                    Chip::DeviceAudio => self.device_audio_tab(cx),
                     chip => self.grid_tab(chip, width, window, cx),
                 })
             }))

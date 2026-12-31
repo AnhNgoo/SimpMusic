@@ -30,12 +30,13 @@ use crate::{
         effect_controls::{CARD_INSET, EffectCard, EffectSlider, caption},
         setting::{SettingGroup, SettingItem},
     },
-    models::settings::{Sync, keys},
+    models::settings::{Settings, Sync, keys},
     t,
     theme::Theme,
-    ui::{dialogs, tips},
+    ui::{dialogs, session, tips},
 };
 use gpui_kit::{base::LayoutDirection, prelude::*, *};
+use serde::{Deserialize, Serialize};
 
 const DISCORD: &str = "https://discord.gg/Rq5tWVM9Hg";
 const ISSUES: &str = "https://github.com/maxrave-dev/SimpMusic/issues";
@@ -330,6 +331,32 @@ pub fn interface(rows: &Rows, cx: &App) -> SettingGroup {
             ]),
         ))
         .row({
+            let profile = AppearanceProfile::from_settings(settings);
+            SettingItem::new("copy-appearance-profile", t!(copy_appearance_profile), t!(copy_appearance_profile_description))
+                .on_click(move |_, _, cx| {
+                    match serde_json::to_string_pretty(&profile) {
+                        Ok(json) => {
+                            cx.write_to_clipboard(ClipboardItem::new_string(json));
+                            session::toast(t!(copied_to_clipboard), cx);
+                        }
+                        Err(error) => session::fail(error.into(), cx),
+                    }
+                })
+        })
+        .row({
+            let store = rows.store.clone();
+            SettingItem::new("paste-appearance-profile", t!(paste_appearance_profile), t!(paste_appearance_profile_description))
+                .on_click(move |_, _, cx| {
+                    let profile = cx.read_from_clipboard().and_then(|item| item.text())
+                        .and_then(|text| AppearanceProfile::parse(&text));
+                    let Some(profile) = profile else {
+                        session::toast(t!(invalid_appearance_profile), cx);
+                        return;
+                    };
+                    store.update(cx, |store, cx| profile.apply(store, cx));
+                })
+        })
+        .row({
             let store = rows.store.clone();
             SettingItem::new(
                 "reset-appearance",
@@ -343,6 +370,83 @@ pub fn interface(rows: &Rows, cx: &App) -> SettingGroup {
                 });
             })
         })
+}
+
+/// The portable schema is shared with SettingsProfileCodec. Only preferences
+/// supported on the desktop are written, including when the file came from a phone.
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AppearanceProfile {
+    schema: u8,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    title_marquee: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    system_font: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    text_size: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    liquid_glass_tint: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    desktop_own_volume: Option<bool>,
+}
+
+impl AppearanceProfile {
+    fn from_settings(settings: &Settings) -> Self {
+        Self {
+            schema: 1,
+            title_marquee: Some(settings.on(keys::TITLE_MARQUEE)),
+            system_font: Some(settings.on(keys::SYSTEM_FONT)),
+            text_size: Some(settings.text(keys::TEXT_SIZE).to_ascii_lowercase()),
+            liquid_glass_tint: Some(settings.real(keys::LIQUID_GLASS_TINT).to_string()),
+            desktop_own_volume: Some(settings.on(keys::OWN_VOLUME)),
+        }
+    }
+
+    fn parse(text: &str) -> Option<Self> {
+        if text.len() > 4096 {
+            return None;
+        }
+        let mut profile: Self = serde_json::from_str(text).ok()?;
+        if profile.schema != 1 {
+            return None;
+        }
+        if let Some(size) = &mut profile.text_size {
+            size.make_ascii_uppercase();
+            if !matches!(size.as_str(), "SMALL" | "DEFAULT" | "LARGE") {
+                return None;
+            }
+        }
+        if profile.liquid_glass_tint.is_some() && profile.tint().is_none() {
+            return None;
+        }
+        Some(profile)
+    }
+
+    fn tint(&self) -> Option<f32> {
+        let tint = match self.liquid_glass_tint.as_deref()? {
+            "default" => 0.5,
+            value => value.parse().ok()?,
+        };
+        (0. ..=1.).contains(&tint).then_some(tint)
+    }
+
+    fn apply(self, store: &mut store::Store, cx: &mut Context<store::Store>) {
+        for (setting, value) in [
+            (keys::TITLE_MARQUEE, self.title_marquee),
+            (keys::SYSTEM_FONT, self.system_font),
+            (keys::OWN_VOLUME, self.desktop_own_volume),
+        ] {
+            if let Some(value) = value {
+                store.switch(setting, value, cx);
+            }
+        }
+        if let Some(tint) = self.tint() {
+            store.real(keys::LIQUID_GLASS_TINT, tint, cx);
+        }
+        if let Some(size) = self.text_size {
+            store.text(keys::TEXT_SIZE, size, cx);
+        }
+    }
 }
 
 /// The six digits people know a colour by.
@@ -395,7 +499,7 @@ fn glass_look(rows: &Rows, cx: &App) -> impl IntoElement + use<> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Sync, short_hex, snap_look, sync_summary, synced_ago};
+    use super::{AppearanceProfile, Sync, short_hex, snap_look, sync_summary, synced_ago};
     use crate::t;
 
     #[test]
@@ -425,5 +529,31 @@ mod tests {
         assert_eq!([0.47, 0.53, 0.461].map(snap_look), [0.5; 3]);
         assert_eq!([0.45, 0.55, 0., 1.].map(snap_look), [0.45, 0.55, 0., 1.]);
         assert_eq!((short_hex("FF8ECAE6"), short_hex("8EC")), ("8ECAE6", "8EC"));
+    }
+
+    #[test]
+    fn profile_only_exports_supported_preferences() {
+        let profile = AppearanceProfile::parse(
+            r#"{"schema":1,"textSize":"large","liquidGlassTint":"0.7","accessToken":"ignore"}"#,
+        )
+        .unwrap();
+        assert_eq!(profile.text_size.as_deref(), Some("LARGE"));
+        assert_eq!(profile.tint(), Some(0.7));
+        let exported = serde_json::to_string(&profile).unwrap();
+        assert!(!exported.contains("accessToken"));
+        assert!(profile.title_marquee.is_none());
+    }
+
+    #[test]
+    fn invalid_profiles_fail_before_settings_are_written() {
+        for invalid in [
+            r#"{"schema":2}"#,
+            r#"{"schema":1,"textSize":"unknown"}"#,
+            r#"{"schema":1,"liquidGlassTint":"NaN"}"#,
+            r#"{"schema":1,"liquidGlassTint":"5"}"#,
+            r#"{"schema":1,"titleMarquee":"false"}"#,
+        ] {
+            assert!(AppearanceProfile::parse(invalid).is_none(), "{invalid}");
+        }
     }
 }

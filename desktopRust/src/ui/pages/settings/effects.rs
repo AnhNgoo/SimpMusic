@@ -345,6 +345,13 @@ pub fn mono_balance(rows: &Rows, cx: &App) -> EffectCard {
         .left_to_right();
     EffectCard::new([
         chips("channels", channels, false, cx),
+        rows.small_switch(
+            keys::OUTPUT_BASS_MONO,
+            t!(bass_mono),
+            t!(bass_mono_description),
+        )
+        .enabled(!mono)
+        .into_any_element(),
         under(balance),
         slider_ends(
             caption(t!(balance_left), cx),

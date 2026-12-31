@@ -46,6 +46,7 @@ pub fn provider(provider: Provider) -> SharedString {
             Source::LrcRed => t!(lyrics_provided_by, t!(lrc_red)).into(),
             Source::KuGou => t!(lyrics_provided_by, t!(kugou)).into(),
             Source::NetEase => t!(lyrics_provided_by, t!(netease)).into(),
+            Source::YouLyPlus => t!(lyrics_provided_by, t!(youlyplus)).into(),
         },
         Provider::Offline => t!(offline_mode).into(),
         Provider::Ai => SharedString::default(),

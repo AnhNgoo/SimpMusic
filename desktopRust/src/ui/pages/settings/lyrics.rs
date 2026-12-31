@@ -51,6 +51,7 @@ pub fn source_name(id: &str) -> &'static str {
         "lrc_red" => t!(lrc_red),
         "kugou" => t!(kugou),
         "netease" => t!(netease),
+        "youlyplus" => t!(youlyplus),
         "youtube" => t!(youtube_transcript),
         _ => "",
     }
@@ -381,6 +382,11 @@ pub fn ai(rows: &Rows) -> SettingGroup {
 mod tests {
     use super::{LyricsSource, default_model, email, looks_like_json, sources_summary};
     use crate::t;
+
+    #[test]
+    fn youlyplus_has_a_visible_provider_name() {
+        assert_eq!(super::source_name("youlyplus"), "YouLyPlus");
+    }
 
     #[test]
     fn the_first_three_sources_are_named_and_the_rest_counted() {

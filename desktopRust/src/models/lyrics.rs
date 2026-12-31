@@ -64,11 +64,12 @@ pub enum Source {
     LrcRed,
     KuGou,
     NetEase,
+    YouLyPlus,
     YouTube,
 }
 
 impl Source {
-    const ALL: [Self; 8] = [
+    const ALL: [Self; 9] = [
         Self::SimpMusic,
         Self::Spotify,
         Self::Lrclib,
@@ -76,6 +77,7 @@ impl Source {
         Self::LrcRed,
         Self::KuGou,
         Self::NetEase,
+        Self::YouLyPlus,
         Self::YouTube,
     ];
 
@@ -88,6 +90,7 @@ impl Source {
             Self::LrcRed => "lrc_red",
             Self::KuGou => "kugou",
             Self::NetEase => "netease",
+            Self::YouLyPlus => "youlyplus",
             Self::YouTube => "youtube",
         }
     }
@@ -146,5 +149,12 @@ mod tests {
             assert_eq!(Source::named(source.id()), Some(source));
         }
         assert_eq!(Source::named("musixmatch"), None);
+    }
+
+    #[test]
+    fn youlyplus_is_available_to_the_lyrics_fetch_pipeline() {
+        let source = Source::named("youlyplus").expect("YouLyPlus must be available");
+        assert_eq!(source.id(), "youlyplus");
+        assert!(source.has_word_times());
     }
 }

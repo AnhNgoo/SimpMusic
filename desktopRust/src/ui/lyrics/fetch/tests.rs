@@ -439,6 +439,7 @@ fn a_song_nobody_has_lyrics_for_offers_to_add_them() {
 fn a_picked_copy_is_shown_as_it_is_and_nothing_is_asked() {
     for (source, provider) in [
         ("netease", Provider::Source(Source::NetEase)),
+        ("youlyplus", Provider::Source(Source::YouLyPlus)),
         ("a source of a later version", Provider::Offline),
     ] {
         let world = Fake::with(&["spotify"])

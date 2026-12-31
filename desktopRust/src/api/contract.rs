@@ -272,6 +272,7 @@ fn answers() -> Vec<(&'static str, &'static str, Lacking)> {
         "TasteAnswerDto" => models::taste::Answer,
         "TastePreviewDto" => models::taste::Preview,
         "TasteDto" => models::taste::Taste,
+        "Track" => models::track::Track,
         "ReleaseCheckDto" => super::duties::Found,
         "PersonalUpdateDto" => super::services::PersonalUpdate,
         "LogFilesDto" => super::duties::LogFiles,

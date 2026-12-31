@@ -1474,6 +1474,16 @@
         ],
         "nullable": []
     },
+    "DeviceAudioPlayDto": {
+        "sample": {
+            "videoId": "2026-12-25T10:00:00",
+            "query": "2026-12-25T10:00:00"
+        },
+        "optional": [
+            ".query"
+        ],
+        "nullable": []
+    },
     "DnsProbeDto": {
         "sample": {
             "millis": 1,
@@ -6719,6 +6729,68 @@
             ".track.resultType",
             ".track.year",
             ".track.views"
+        ]
+    },
+    "Track": {
+        "sample": {
+            "album": {
+                "id": "2026-12-25T10:00:00",
+                "name": "2026-12-25T10:00:00"
+            },
+            "artists": [
+                {
+                    "id": "2026-12-25T10:00:00",
+                    "name": "2026-12-25T10:00:00"
+                }
+            ],
+            "duration": "2026-12-25T10:00:00",
+            "durationSeconds": 1,
+            "isAvailable": true,
+            "isExplicit": true,
+            "likeStatus": "2026-12-25T10:00:00",
+            "thumbnails": [
+                {
+                    "height": 1,
+                    "url": "2026-12-25T10:00:00",
+                    "width": 1
+                }
+            ],
+            "title": "2026-12-25T10:00:00",
+            "videoId": "2026-12-25T10:00:00",
+            "videoType": "2026-12-25T10:00:00",
+            "category": "2026-12-25T10:00:00",
+            "feedbackTokens": {
+                "add": "2026-12-25T10:00:00",
+                "remove": "2026-12-25T10:00:00"
+            },
+            "resultType": "2026-12-25T10:00:00",
+            "year": "2026-12-25T10:00:00",
+            "views": "2026-12-25T10:00:00",
+            "queueSource": "QUEUED",
+            "rowId": 1
+        },
+        "optional": [
+            ".year",
+            ".views",
+            ".queueSource",
+            ".rowId"
+        ],
+        "nullable": [
+            ".album",
+            ".artists",
+            ".artists.[].id",
+            ".duration",
+            ".durationSeconds",
+            ".likeStatus",
+            ".thumbnails",
+            ".videoType",
+            ".category",
+            ".feedbackTokens",
+            ".feedbackTokens.add",
+            ".feedbackTokens.remove",
+            ".resultType",
+            ".year",
+            ".views"
         ]
     },
     "TracksDto": {

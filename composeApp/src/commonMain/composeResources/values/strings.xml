@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="copy_appearance_profile">Copy appearance profile</string>
+    <string name="copy_appearance_profile_description">Copy your display and volume preferences as JSON</string>
+    <string name="paste_appearance_profile">Restore appearance profile</string>
+    <string name="paste_appearance_profile_description">Apply supported preferences from JSON on the clipboard</string>
+    <string name="invalid_appearance_profile">The clipboard does not contain a supported appearance profile</string>
+    <string name="play_matching_video">Play matching music video</string>
+    <string name="no_matching_video">No matching music video found</string>
+    <string name="bass_mono">Center low bass</string>
+    <string name="bass_mono_description">Keep frequencies below 120 Hz centered while preserving stereo detail above them.</string>
     <string name="previously_played_in_queue">Previously played (%1$d)</string>
     <string name="top_result">Top result</string>
     <string name="ag_update_installing">Preparing the update in Windows…</string>

@@ -19,6 +19,7 @@
 
 package com.maxrave.simpmusic.viewModel
 
+import com.maxrave.domain.mediaservice.handler.stopAndClearPersistedPlayback
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals

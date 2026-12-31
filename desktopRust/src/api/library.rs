@@ -24,6 +24,7 @@ use crate::models::{
     library::Item,
     library_page::{Canvas, Chart, Overview, Preview, Recap, Recent, State, Wrapped},
     search::Playlist,
+    track::Track,
 };
 use serde_json::json;
 
@@ -65,6 +66,14 @@ pub fn favorites(client: &Client) -> Request<Vec<Item>> {
 
 pub fn downloaded(client: &Client) -> Request<Vec<Item>> {
     client.get("/library/downloaded", &[])
+}
+
+pub fn device_audio(client: &Client) -> Request<Vec<Track>> {
+    client.get("/library/device-audio", &[])
+}
+
+pub fn play_device_audio(client: &Client, video_id: &str, query: &str) -> Request<()> {
+    client.post("/library/device-audio/play", &json!({ "videoId": video_id, "query": query }))
 }
 
 pub fn podcasts(client: &Client) -> Request<Vec<Item>> {

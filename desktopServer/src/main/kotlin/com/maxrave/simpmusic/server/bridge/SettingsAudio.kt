@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.float
 import kotlinx.serialization.json.int
 
@@ -50,7 +51,7 @@ private val effectKeys =
         "distortion_enabled", "distortion_amount",
         "crossfeed_enabled", "crossfeed_level",
         "night_mode_enabled", "night_mode_level",
-        "output_mix_enabled", "output_mono", "output_balance",
+        "output_mix_enabled", "output_mono", "output_balance", "output_bass_mono",
     )
 
 /** A band list or a preamp left out keeps what is stored. [target] is the output whose curve was on screen. */
@@ -122,7 +123,11 @@ internal fun audioEffects(values: Map<String, JsonPrimitive>): AudioEffects {
         crossfeed = CrossfeedLevel.fromStored(name("crossfeed_level")).takeIf { on("crossfeed_enabled") },
         night = NightLevel.fromStored(name("night_mode_level")).takeIf { on("night_mode_enabled") },
         output =
-            OutputMix(mono = on("output_mono"), balance = number("output_balance"))
+            OutputMix(
+                mono = on("output_mono"),
+                balance = number("output_balance"),
+                bassMono = values["output_bass_mono"]?.booleanOrNull ?: false,
+            )
                 .takeIf { on("output_mix_enabled") && !it.isNeutral },
     )
 }

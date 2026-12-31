@@ -19,6 +19,7 @@
 
 package com.maxrave.simpmusic.server
 
+import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.metadata.Lyrics
 import com.maxrave.domain.data.model.mood.Mood
 import com.maxrave.simpmusic.server.http.ServerEvent
@@ -141,6 +142,6 @@ class WireTest {
         const val TEXT = "2026-12-25T10:00:00"
 
         /** Types of core that go out as they are, without one of this module around them. */
-        val ofCore = listOf(Lyrics::class.java, Mood::class.java)
+        val ofCore = listOf(Lyrics::class.java, Mood::class.java, Track::class.java)
     }
 }

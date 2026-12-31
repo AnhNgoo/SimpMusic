@@ -71,9 +71,18 @@ pub fn song(client: &Client, id: &str) -> Request<Song> {
     client.get("/menu/song", &[("id", id)])
 }
 
+pub fn matching_video(client: &Client, id: &str) -> Request<Option<Track>> {
+    client.get("/search/matching-video", &[("id", id)])
+}
+
 /// The same for a song that may have no row yet: it gets one.
 pub fn song_of(client: &Client, track: &Track) -> Request<Song> {
     client.post_for("/menu/song", &json!({ "track": track }))
+}
+
+/// Gives the songs of a page a row where they have none: what is done with several goes by their rows.
+pub fn store(client: &Client, tracks: &[Track]) -> Request<()> {
+    client.post("/menu/songs", &json!({ "tracks": tracks }))
 }
 
 pub fn like(client: &Client, ids: &[String], liked: bool) -> Request<()> {

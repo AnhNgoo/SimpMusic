@@ -40,6 +40,7 @@ import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.mediaservice.handler.RepeatState
 import com.maxrave.domain.mediaservice.handler.SimpleMediaState
 import com.maxrave.domain.mediaservice.handler.ToastType
+import com.maxrave.domain.mediaservice.handler.stopAndClearPersistedPlayback
 import com.maxrave.domain.mediaservice.player.CastFailure
 import com.maxrave.domain.mediaservice.player.MUSIC_BANDS
 import com.maxrave.domain.mediaservice.player.MUSIC_LEVELS_PER_SECOND
@@ -70,6 +71,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -289,11 +291,16 @@ internal class PlayerBridge(
 
     fun playPause() = send(PlayerEvent.PlayPause)
 
-    fun close() {
+    suspend fun close() {
         queueStarter.cancel()
-        scope.launch {
-            handler.resetSongAndQueue()
-            handler.onPlayerEvent(PlayerEvent.Stop)
+        withContext(NonCancellable) {
+            stopAndClearPersistedPlayback(
+                stopPlayerEvent = { handler.onPlayerEvent(PlayerEvent.Stop) },
+                resetQueue = { handler.resetSongAndQueue() },
+                clearRecentSong = { mediaId, position -> dataStoreManager.saveRecentSong(mediaId, position, 0L) },
+                clearSavedPlaylist = { dataStoreManager.setPlaylistFromSaved(it) },
+                removeSavedQueue = { songRepository.removeQueue() },
+            )
         }
     }
 

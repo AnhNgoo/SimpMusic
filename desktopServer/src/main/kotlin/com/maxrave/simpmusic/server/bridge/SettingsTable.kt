@@ -120,6 +120,7 @@ internal val settingsTable: List<Setting> =
         text("night_mode_level", { nightModeLevel.map { it.name } }, { setNightModeLevel(choice<NightLevel>(it)) }),
         flag("output_mix_enabled", { outputMixEnabled }, { setOutputMixEnabled(it) }),
         flag("output_mono", { outputMono }, { setOutputMono(it) }),
+        stored("output_bass_mono"),
         real("output_balance", { outputBalance }, { setOutputBalance(it) }),
         switch("save_playback_state", { saveStateOfPlayback }, { setSaveStateOfPlayback(it) }),
         flag("skip_disliked_songs", { skipDislikedSongs }, { setSkipDislikedSongs(it) }),

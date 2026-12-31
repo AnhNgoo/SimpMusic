@@ -310,7 +310,7 @@ private fun Application.serverRoutes(
         collectionRoutes(this@serverRoutes, songs, artists, albums, analytics, koin.get(), dataStore)
         artistRoutes(artists, songs, analytics, koin.get(), dataStore)
         homeRoutes(duties.opened, home, dataStore, koin.get(), accountRepository)
-        libraryRoutes(common, songs, albums, artists, podcasts, playlists, localPlaylists, analytics, room, dataStore, accountRepository)
+        libraryRoutes(common, songs, albums, artists, podcasts, playlists, localPlaylists, analytics, room, dataStore, accountRepository, bridge)
         val handler = koin.get<MediaPlayerHandler>()
         val jobs = SettingsJobs(dataStore, songs, artists, common, koin.get(), koin.get(), koin.get(), aiDoor)
         val pages = SettingsPages(dataStore, koin.get(), koin.get(), koin.get(), koin.get(), handler, jobs, aiDoor)
