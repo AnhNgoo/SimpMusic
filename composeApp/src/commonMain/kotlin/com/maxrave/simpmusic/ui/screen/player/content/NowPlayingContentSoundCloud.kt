@@ -840,17 +840,20 @@ private fun SoundCloudArtwork(
                 onFirstFrame = { canvasReady = true },
             )
         }
+        val deckActive = isCurrentPage && state.crossfadeDeck?.active == true
         val coverAlpha by animateFloatAsState(
             targetValue = if (showCurrentVideo || (canvas != null && canvasReady)) 0f else 1f,
             animationSpec = tween(COVER_FADE_MS),
             label = "soundCloudCover",
         )
+        val shownCoverAlpha = if (deckActive) 0f else coverAlpha
         var artworkUrl by remember(thumbnailUrl) { mutableStateOf(thumbnailUrl) }
         var cover by remember { mutableStateOf<ImageBitmap?>(null) }
         val request =
             ImageRequest
                 .Builder(LocalPlatformContext.current)
                 .data(artworkUrl)
+                .memoryCacheKey(artworkUrl + "BIGGER")
                 .diskCachePolicy(CachePolicy.ENABLED)
                 .diskCacheKey(artworkUrl + "BIGGER")
                 .crossfade(550)
@@ -873,7 +876,7 @@ private fun SoundCloudArtwork(
                 contentScale = ContentScale.Crop,
                 placeholder = rememberHolderPainter(),
                 error = rememberHolderPainter(),
-                modifier = Modifier.fillMaxSize().alpha(coverAlpha),
+                modifier = Modifier.fillMaxSize().alpha(shownCoverAlpha),
             )
         }
         // From the bottom up to the line of lyrics the cover melts into a blurred copy of itself, faded
@@ -894,7 +897,13 @@ private fun SoundCloudArtwork(
                         )
                     }
             }
-        BlurredPicture(picture = cover, radius = LOWER_BLUR, modifier = Modifier.fillMaxSize().alpha(coverAlpha).then(lowerMask))
+        BlurredPicture(picture = cover, radius = LOWER_BLUR, modifier = Modifier.fillMaxSize().alpha(shownCoverAlpha).then(lowerMask))
+        if (deckActive) {
+            CrossfadeDeckSlot(
+                state = state.crossfadeDeck,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         if (showCurrentVideo) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
                 // A frame of the video's own shape, as M3 Expressive and the Apple Music style give

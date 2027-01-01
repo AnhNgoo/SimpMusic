@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -47,6 +48,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -323,12 +330,17 @@ internal fun rememberCrossfadeCovers(
     var announced by remember { mutableStateOf(false) }
     LaunchedEffect(crossfading, videoId) {
         if (crossfading) {
-            covers =
+            val nextPair =
                 when {
                     settled?.first == videoId -> latestCover(0) to latestCover(1)
                     announced -> covers.first to latestCover(0)
                     else -> (settled?.second ?: latestCover(-1)) to latestCover(0)
                 }
+            // Guard against emitting duplicate (B, B) covers if videoId and queue raced.
+            val (outUrl, inUrl) = nextPair
+            if (!outUrl.isNullOrBlank() && !inUrl.isNullOrBlank() && outUrl != inUrl) {
+                covers = nextPair
+            }
         } else {
             settled = videoId to latestCover(0)
         }
@@ -377,81 +389,232 @@ private val FRONT_X = 16.dp
 private val PARTED_X = COVER_SIZE + 2.dp
 private val COVERS_WIDTH = PARTED_X + COVER_SIZE
 
+/** Song snapshot remembered by the dual-cover crossfade deck after the player advances. */
+@Stable
+data class DeckSong(
+    val key: String,
+    val coverUrl: String?,
+)
+
 /**
- * Full-size side-by-side dual-cover crossfade stage inspired by Nhac Nheo (baotrq/project-2b) and
- * Apple Music AutoMix. Driven by the real audio blend [progress] (0f..1f) so the two covers split
- * apart, exchange glowing colour sparks, and zoom the incoming cover smoothly back to full size.
+ * Pure pair selector for the dual-cover crossfade deck. Never returns two identical songs
+ * (prevents the duplicate "Kẻ Say Tình" + "Kẻ Say Tình" bug when announcement and track switch race).
  */
+internal fun selectDistinctCrossfadePair(
+    current: DeckSong?,
+    previous: DeckSong?,
+    fallbackPrev: DeckSong?,
+    fallbackNext: DeckSong?,
+    justChanged: Boolean,
+): Pair<DeckSong, DeckSong>? {
+    val now = current ?: return null
+    val hasValidCover: (DeckSong) -> Boolean = { !it.coverUrl.isNullOrBlank() }
+    val distinct: (DeckSong, DeckSong) -> Boolean = { a, b ->
+        a.key.isNotBlank() && b.key.isNotBlank() && a.key != b.key && hasValidCover(a) && hasValidCover(b) && a.coverUrl != b.coverUrl
+    }
+    if (justChanged) {
+        if (previous != null && distinct(previous, now)) return previous to now
+        if (fallbackPrev != null && distinct(fallbackPrev, now)) return fallbackPrev to now
+        // Track just switched to B while B's distinct cover hasn't settled yet — do NOT jump
+        // ahead to track C (fallbackNext); return null so the deck holds A until B arrives.
+        if (previous != null && previous.key != now.key && hasValidCover(previous)) return null
+    }
+    if (fallbackNext != null && distinct(now, fallbackNext)) return now to fallbackNext
+    return null
+}
+
 /**
- * Dual-cover crossfade deck adapted from Nhac Nheo (`baotrq/project-2b`, GPL-3.0,
+ * Dual-cover crossfade state adapted from Nhac Nheo (`baotrq/project-2b`, GPL-3.0,
  * `AppleMusicCrossfadeDeck.kt`).
  *
- * Uses two independent silky-smooth animation curves (no choppy backend stepping and NO opaque box):
- *  - `deck`: 0 -> 1 in 650ms (FastOutSlowInEasing) shrinks outgoing from full artwork to left slot
- *            while sliding incoming from the right; exits 1 -> 0 in 750ms pushing outgoing off left
- *            while incoming grows smoothly back to fill the exact artwork rectangle.
- *  - `mix`:  0 -> 1 in 8000ms (LinearOutSlowInEasing) dims outgoing and lifts incoming.
- *  - 40 glowing radial bokeh particles flow underneath both covers from outgoing's edge to incoming's,
- *    driven by a continuous monotonic `withFrameNanos` clock.
+ * Lives in [NowPlayingContentState] so EVERY player style hides its own static artwork `AsyncImage`
+ * while [active] is true and draws [CrossfadeDeckSlot] inside its exact artwork rectangle.
+ */
+@Stable
+class CrossfadeDeckState {
+    internal val deck = androidx.compose.animation.core.Animatable(0f)
+    internal val mix = androidx.compose.animation.core.Animatable(0f)
+
+    internal var enabled by mutableStateOf(false)
+    internal var exiting by mutableStateOf(false)
+    internal var holding by mutableStateOf(false)
+    internal var outgoing by mutableStateOf<DeckSong?>(null)
+    internal var incoming by mutableStateOf<DeckSong?>(null)
+    internal var accentColor by mutableStateOf(Color.White)
+
+    /** True whenever the deck owns the artwork slot (the style's static cover must hide). */
+    val active: Boolean
+        get() =
+            enabled &&
+                outgoing != null &&
+                (holding || deck.value > 0f || deck.isRunning)
+
+    /** Distinct outgoing cover URL currently shown by the deck (for the small label too). */
+    val outgoingCoverUrl: String?
+        get() = outgoing?.coverUrl?.takeIf { incoming?.coverUrl != null && it != incoming?.coverUrl }
+
+    /** Distinct incoming cover URL currently shown by the deck (for the small label too). */
+    val incomingCoverUrl: String?
+        get() = incoming?.coverUrl?.takeIf { outgoing?.coverUrl != null && it != outgoing?.coverUrl }
+}
+
+/**
+ * Tracks the playing song continuously by `(videoId, coverUrl)` and drives [CrossfadeDeckState].
+ * When a fade is announced before the track switches, it pairs with the upcoming track immediately
+ * if distinct, or holds the outgoing cover full-size for up to 4s until a distinct song arrives.
  */
 @Composable
-internal fun CrossfadeHeroOverlay(
+internal fun rememberCrossfadeDeckState(
     enabled: Boolean,
     crossfading: Boolean,
-    @Suppress("UNUSED_PARAMETER") progress: Float,
-    outgoingCover: String?,
-    incomingCover: String?,
+    videoId: String?,
+    coverUrl: String?,
+    currentQueueCoverUrl: String? = null,
+    prevVideoId: String?,
+    prevCoverUrl: String?,
+    nextVideoId: String?,
+    nextCoverUrl: String?,
     accentColor: Color,
-    modifier: Modifier = Modifier,
-) {
-    val deck = remember { androidx.compose.animation.core.Animatable(0f) }
-    val mix = remember { androidx.compose.animation.core.Animatable(0f) }
-    var exiting by remember { mutableStateOf(false) }
-    var heldOut by remember { mutableStateOf<String?>(null) }
-    var heldIn by remember { mutableStateOf<String?>(null) }
+): CrossfadeDeckState {
+    val state = remember { CrossfadeDeckState() }
+    state.enabled = enabled
+    state.accentColor = accentColor
 
-    LaunchedEffect(enabled, crossfading, outgoingCover, incomingCover) {
-        if (enabled && crossfading && !outgoingCover.isNullOrBlank() && !incomingCover.isNullOrBlank()) {
-            heldOut = outgoingCover
-            heldIn = incomingCover
-            exiting = false
-            mix.snapTo(0f)
-            kotlinx.coroutines.coroutineScope {
-                launch {
-                    deck.animateTo(
-                        1f,
-                        tween(durationMillis = 650, easing = FastOutSlowInEasing),
-                    )
-                }
-                launch {
-                    mix.animateTo(
-                        1f,
-                        tween(durationMillis = 8_000, easing = LinearOutSlowInEasing),
-                    )
-                }
+    val key = videoId?.takeIf { it.isNotBlank() } ?: coverUrl.orEmpty()
+    var current by remember { mutableStateOf<DeckSong?>(null) }
+    var previous by remember { mutableStateOf<DeckSong?>(null) }
+    var changedAt by remember { mutableStateOf<TimeMark?>(null) }
+
+    val latestFallbackPrev by rememberUpdatedState(
+        prevVideoId?.takeIf { it.isNotBlank() }?.let { DeckSong(it, prevCoverUrl) },
+    )
+    val latestFallbackNext by rememberUpdatedState(
+        nextVideoId?.takeIf { it.isNotBlank() }?.let { DeckSong(it, nextCoverUrl) },
+    )
+
+    // Guard against stale thumbnailURL lagging behind videoId right at track switch:
+    // if screenData still carries the previous song's cover, prefer the queue row's own cover.
+    val resolvedCoverUrl =
+        when {
+            !coverUrl.isNullOrBlank() &&
+                (previous == null || previous?.key == key || coverUrl != previous?.coverUrl) -> coverUrl
+            !currentQueueCoverUrl.isNullOrBlank() &&
+                (previous == null || currentQueueCoverUrl != previous?.coverUrl) -> currentQueueCoverUrl
+            else -> coverUrl ?: currentQueueCoverUrl
+        }
+
+    LaunchedEffect(key, resolvedCoverUrl) {
+        if (key.isBlank()) return@LaunchedEffect
+        val song = DeckSong(key, resolvedCoverUrl)
+        if (current?.key != key) {
+            previous = current
+            changedAt = TimeSource.Monotonic.markNow()
+        }
+        current = song
+        if (!resolvedCoverUrl.isNullOrBlank()) {
+            when {
+                state.outgoing?.key == key -> state.outgoing = song
+                state.incoming?.key == key -> state.incoming = song
+                // If crossfade started before the true incoming track's metadata settled (e.g.
+                // accidentally paired with track C), correct incoming back to the real playing track B.
+                crossfading && state.outgoing != null && state.outgoing?.key != key &&
+                    resolvedCoverUrl != state.outgoing?.coverUrl -> state.incoming = song
             }
-        } else if (deck.value > 0f && heldOut != null && heldIn != null) {
-            exiting = true
-            kotlinx.coroutines.coroutineScope {
-                launch { mix.animateTo(1f, tween(durationMillis = 375)) }
-                launch {
-                    deck.animateTo(
-                        0f,
-                        tween(durationMillis = 750, easing = FastOutSlowInEasing),
-                    )
-                }
-            }
-            exiting = false
-            heldOut = null
-            heldIn = null
         }
     }
 
-    val activeOut = heldOut
-    val activeIn = heldIn
-    if (!enabled || (deck.value <= 0f && !deck.isRunning) || activeOut.isNullOrBlank() || activeIn.isNullOrBlank()) {
-        return
+    LaunchedEffect(crossfading, enabled) {
+        if (crossfading && enabled) {
+            val now = current ?: return@LaunchedEffect
+            val justChanged = changedAt?.let { it.elapsedNow() < DECK_RECENT_CHANGE } == true
+            val resolved =
+                selectDistinctCrossfadePair(
+                    current = now,
+                    previous = previous,
+                    fallbackPrev = latestFallbackPrev,
+                    fallbackNext = latestFallbackNext,
+                    justChanged = justChanged,
+                )
+            val pair: Pair<DeckSong, DeckSong> =
+                if (resolved != null) {
+                    resolved
+                } else {
+                    // If the track just changed but its distinct cover hasn't landed yet, hold the
+                    // previous cover (not the stale duplicate of now) while waiting for the new cover.
+                    val holdSong =
+                        if (justChanged && previous != null && !previous?.coverUrl.isNullOrBlank()) {
+                            previous!!
+                        } else {
+                            now
+                        }
+                    if (holdSong.coverUrl.isNullOrBlank()) return@LaunchedEffect
+                    state.deck.snapTo(0f)
+                    state.mix.snapTo(0f)
+                    state.outgoing = holdSong
+                    state.incoming = null
+                    state.exiting = false
+                    state.holding = true
+                    val arrived =
+                        withTimeoutOrNull(DECK_INCOMING_WAIT) {
+                            snapshotFlow { current }.first {
+                                it != null && it.key != holdSong.key && !it.coverUrl.isNullOrBlank() && it.coverUrl != holdSong.coverUrl
+                            }
+                        }
+                    if (arrived == null) {
+                        state.holding = false
+                        state.outgoing = null
+                        return@LaunchedEffect
+                    }
+                    holdSong to arrived
+                }
+            state.outgoing = pair.first
+            state.incoming = pair.second
+            state.exiting = false
+            state.mix.snapTo(0f)
+            state.holding = false
+            kotlinx.coroutines.coroutineScope {
+                launch { state.deck.animateTo(1f, tween(durationMillis = DECK_IN_MS, easing = FastOutSlowInEasing)) }
+                launch { state.mix.animateTo(1f, tween(durationMillis = DECK_MIX_MS, easing = LinearOutSlowInEasing)) }
+            }
+        } else if (state.holding) {
+            state.holding = false
+            state.outgoing = null
+        } else if (state.deck.value > 0f && state.outgoing != null && state.incoming != null) {
+            state.exiting = true
+            kotlinx.coroutines.coroutineScope {
+                launch { state.mix.animateTo(1f, tween(durationMillis = DECK_OUT_MS / 2)) }
+                launch { state.deck.animateTo(0f, tween(durationMillis = DECK_OUT_MS, easing = FastOutSlowInEasing)) }
+            }
+            state.exiting = false
+            state.outgoing = null
+            state.incoming = null
+        }
     }
+    return state
+}
+
+private val DECK_RECENT_CHANGE = 12.seconds
+private val DECK_INCOMING_WAIT = 4.seconds
+private const val DECK_IN_MS = 650
+private const val DECK_OUT_MS = 750
+private const val DECK_MIX_MS = 8_000
+
+/**
+ * Dual-cover crossfade deck drawn inside each player style's EXACT artwork rectangle.
+ * Adapted from Nhac Nheo (`baotrq/project-2b`, GPL-3.0, `AppleMusicCrossfadeDeck.kt`).
+ */
+@Composable
+internal fun CrossfadeDeckSlot(
+    state: CrossfadeDeckState?,
+    modifier: Modifier = Modifier,
+    edgeFade: (Modifier.() -> Modifier)? = null,
+) {
+    if (state == null || !state.active) return
+    val outgoing = state.outgoing ?: return
+    val incoming = state.incoming
+    val activeOut = outgoing.coverUrl ?: return
+    val activeIn = incoming?.coverUrl
+    val accentColor = state.accentColor
 
     // Deterministic 40-particle traits (exact Nhac Nheo seed & ranges).
     val particles =
@@ -487,10 +650,35 @@ internal fun CrossfadeHeroOverlay(
     val fromGlow = remember(accentColor) { lerp(accentColor, Color.White, 0.30f) }
     val toGlow = remember(accentColor) { lerp(accentColor.toLight(), Color.White, 0.35f) }
 
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier = modifier) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val w = with(density) { maxWidth.toPx() }
         val h = with(density) { maxHeight.toPx() }
         val full = androidx.compose.ui.geometry.Rect(0f, 0f, w, h)
+        val d = state.deck.value
+        val m = state.mix.value
+        val exiting = state.exiting
+
+        // While holding (waiting for distinct incoming track), draw outgoing full-size cleanly.
+        if (activeIn.isNullOrBlank() || state.holding) {
+            val holdMod = Modifier.fillMaxSize().let { base -> if (edgeFade != null) base.edgeFade() else base }
+            AsyncImage(
+                model =
+                    ImageRequest
+                        .Builder(LocalPlatformContext.current)
+                        .data(activeOut)
+                        .memoryCacheKey(activeOut + "BIGGER")
+                        .placeholderMemoryCacheKey(activeOut + "BIGGER")
+                        .diskCachePolicy(CachePolicy.ENABLED)
+                        .diskCacheKey(activeOut + "BIGGER")
+                        .crossfade(false)
+                        .build(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = holdMod,
+            )
+            return@BoxWithConstraints
+        }
+
         val size = minOf(h * 0.78f, w * 0.36f)
         val gap = w * 0.16f
         val cy = h / 2f
@@ -505,8 +693,6 @@ internal fun CrossfadeHeroOverlay(
             return androidx.compose.ui.geometry.Rect(cx - s / 2f, cy - s / 2f, cx + s / 2f, cy + s / 2f)
         }
 
-        val d = deck.value
-        val m = mix.value
         val leftTarget = slot(leftCx, 1f - 0.12f * m)
         val leftRect =
             if (!exiting) {
@@ -572,8 +758,11 @@ internal fun CrossfadeHeroOverlay(
                 ImageRequest
                     .Builder(LocalPlatformContext.current)
                     .data(activeOut)
+                    .memoryCacheKey(activeOut + "BIGGER")
+                    .placeholderMemoryCacheKey(activeOut + "BIGGER")
                     .diskCachePolicy(CachePolicy.ENABLED)
                     .diskCacheKey(activeOut + "BIGGER")
+                    .crossfade(false)
                     .build(),
             contentDescription = null,
             contentScale = ContentScale.Crop,
@@ -590,6 +779,8 @@ internal fun CrossfadeHeroOverlay(
                         layout(constraints.maxWidth, constraints.maxHeight) {
                             p.place(leftRect.left.toInt(), leftRect.top.toInt())
                         }
+                    }.let { base ->
+                        if (edgeFade != null && !exiting && d < 0.15f) base.edgeFade() else base
                     }.graphicsLayer {
                         shadowElevation = shadowPx * d
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(cornerPx * d)
@@ -604,8 +795,11 @@ internal fun CrossfadeHeroOverlay(
                 ImageRequest
                     .Builder(LocalPlatformContext.current)
                     .data(activeIn)
+                    .memoryCacheKey(activeIn + "BIGGER")
+                    .placeholderMemoryCacheKey(activeIn + "BIGGER")
                     .diskCachePolicy(CachePolicy.ENABLED)
                     .diskCacheKey(activeIn + "BIGGER")
+                    .crossfade(false)
                     .build(),
             contentDescription = null,
             contentScale = ContentScale.Crop,
@@ -622,6 +816,8 @@ internal fun CrossfadeHeroOverlay(
                         layout(constraints.maxWidth, constraints.maxHeight) {
                             p.place(rightRect.left.toInt(), rightRect.top.toInt())
                         }
+                    }.let { base ->
+                        if (edgeFade != null && exiting && d < 0.15f) base.edgeFade() else base
                     }.graphicsLayer {
                         shadowElevation = shadowPx * d
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(cornerPx * d)

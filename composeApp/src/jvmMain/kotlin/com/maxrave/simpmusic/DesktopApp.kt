@@ -366,9 +366,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { getKoin().get<LibrarySyncHostRepository>().start() }
 
     val sharedViewModel = getKoin().get<SharedViewModel>()
-    if (sharedViewModel.shouldCheckForUpdate()) {
-        sharedViewModel.checkForUpdate()
-    }
+    // Personal AG Player build uses its own LAN updater; do not trigger upstream GitHub update popups here.
 
     // Connect deep link handler to SharedViewModel
     DesktopDeepLinkHandler.listener = { intent ->

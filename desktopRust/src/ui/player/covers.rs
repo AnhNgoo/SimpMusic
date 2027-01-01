@@ -103,7 +103,7 @@ fn deterministic_particles() -> [Particle; PARTICLE_COUNT] {
     })
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct DeckClock {
     active: bool,
     exiting: bool,
@@ -121,6 +121,86 @@ impl Default for DeckClock {
             clock_origin: now,
         }
     }
+}
+
+/// Preload both the current cover (-3°) and upcoming cover (+3°) tilted bitmaps + originals
+/// so frame 0 of crossfade has ZERO decode latency or placeholder flash.
+pub(super) fn preload_pair(
+    now: &Entity<NowPlaying>,
+    side: f32,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let enabled = crate::ui::pages::settings::store::store(cx)
+        .read(cx)
+        .settings
+        .as_ref()
+        .is_none_or(|settings| settings.on(keys::CROSSFADE_COVER_UI));
+    if !enabled || side < 160. {
+        return;
+    }
+    let state = now.read(cx);
+    let current_url = state.cover(0);
+    let next_url = state.cover(1);
+    let card_base = (side * 0.78).min(side * 0.36).max(1.);
+    let art = session::artwork(cx);
+    art.update(cx, |a, cx| {
+        if let Some(url) = current_url {
+            a.original(&url, window, cx);
+            // Cache straight (0°) cover too so frame 0 of crossfade never shows a blank tile.
+            let _ = a.tilted(
+                &url,
+                card_base,
+                Lean {
+                    degrees: 0.0,
+                    radius: COVER_CORNER,
+                },
+                window,
+                cx,
+            );
+            let _ = a.tilted(
+                &url,
+                card_base,
+                Lean {
+                    degrees: -TILT_DEGREES,
+                    radius: COVER_CORNER,
+                },
+                window,
+                cx,
+            );
+        }
+        if let Some(url) = next_url {
+            a.original(&url, window, cx);
+            let _ = a.tilted(
+                &url,
+                card_base,
+                Lean {
+                    degrees: 0.0,
+                    radius: COVER_CORNER,
+                },
+                window,
+                cx,
+            );
+            let _ = a.tilted(
+                &url,
+                card_base,
+                Lean {
+                    degrees: TILT_DEGREES,
+                    radius: COVER_CORNER,
+                },
+                window,
+                cx,
+            );
+        }
+    });
+}
+
+/// True while the dual-cover deck is currently active or exiting (used to suppress pager swipe).
+pub(super) fn is_deck_active(window: &mut Window, cx: &mut App) -> bool {
+    window
+        .use_keyed_state("nhac-nheo-crossfade-clock", cx, |_, _| DeckClock::default())
+        .read(cx)
+        .active
 }
 
 /// Pure geometry + animation frame helper (exposed for headless video preview verification).
@@ -251,21 +331,20 @@ pub fn nhac_nheo_deck(
                         window: &mut Window,
                         cx: &mut App| {
         let radius = COVER_CORNER * d;
-        let tilted = use_tilt.then(|| {
-            art.update(cx, |a, cx| {
-                a.tilted(
-                    &url,
-                    card_base.max(1.),
-                    Lean {
-                        degrees: fixed_deg,
-                        radius: COVER_CORNER,
-                    },
-                    window,
-                    cx,
-                )
-            })
+        let tilt_deg = if use_tilt { fixed_deg } else { 0.0 };
+        let tilted = art.update(cx, |a, cx| {
+            a.tilted(
+                &url,
+                card_base.max(1.),
+                Lean {
+                    degrees: tilt_deg,
+                    radius: COVER_CORNER,
+                },
+                window,
+                cx,
+            )
         });
-        let el = if let Some(Some(image)) = tilted {
+        let el = if let Some(image) = tilted {
             img(image)
                 .size(px(sz))
                 .object_fit(ObjectFit::Contain)
@@ -279,13 +358,18 @@ pub fn nhac_nheo_deck(
                     BoxShadow::new(px(0.), px(10.), black().opacity(0.45 * alpha))
                         .blur_radius(px(18.)),
                 ])
-                .child(Picture::Remote(art.clone(), url.into()).paint(id, radius))
+                .child(
+                    Picture::Remote(art.clone(), url.into())
+                        .paint(id, radius)
+                        .bare()
+                        .fade(0.0),
+                )
                 .into_any_element()
         };
         div().opacity(alpha).child(el)
     };
 
-    let use_tilt = d > 0.15;
+    let use_tilt = d > 0.03;
     let left_el = render_cover(
         "crossfade-hero-outgoing",
         outgoing,

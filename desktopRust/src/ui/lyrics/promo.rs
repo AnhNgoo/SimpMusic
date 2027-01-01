@@ -37,20 +37,10 @@ impl PlayerLyrics {
 
     /// Looks for it anew as a page of lyrics opens.
     pub(super) fn load_promo(&mut self, cx: &mut Context<Self>) {
-        let Some(client) = session::client(cx) else {
-            return;
-        };
-        let facts = api::home::promos(&client);
-        self.promo_task = Some(cx.spawn(async move |lyrics, cx| {
-            let Ok(facts) = facts.await else { return };
-            let _ = lyrics.update(cx, |lyrics, cx| {
-                let promo = promo::under_lyrics(&facts);
-                if lyrics.promo != promo {
-                    lyrics.promo = promo;
-                    cx.notify();
-                }
-            });
-        }));
+        // Personal AG Player build: suppress remote promo lines under lyrics.
+        if self.promo.take().is_some() {
+            cx.notify();
+        }
     }
 
     /// Opened or put away, it does not come back in this version of the app, on any page.

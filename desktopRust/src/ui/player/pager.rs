@@ -71,6 +71,7 @@ pub(super) fn following(
     playing: usize,
     row_id: Option<i64>,
     count: usize,
+    suppress_slide: bool,
     window: &mut Window,
     cx: &mut App,
 ) -> Pager {
@@ -89,7 +90,7 @@ pub(super) fn following(
             // even by a pager that is there already: a slide to the old page may still be on its way.
             let same_row = row_id.is_some() && row_id == previous_id;
             if same_row || playing != pager.page() {
-                let slide = !same_row && slides(pager.page(), playing);
+                let slide = !suppress_slide && !same_row && slides(pager.page(), playing);
                 pager.show(playing, count, slide, clock);
             }
         }

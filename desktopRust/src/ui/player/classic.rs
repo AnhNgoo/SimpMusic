@@ -195,13 +195,19 @@ fn artwork(
 ) -> impl IntoElement + use<> {
     let state = now.read(cx);
     let (tracks, playing) = (state.tracks.clone(), state.index());
+    let playing_row_id = state.queue.playing_row_id;
     let repeats_one = state.player.repeat == Repeat::One;
+    let is_crossfading = state.player.is_crossfading;
     let count = tracks.len().max(1);
+    let side_f = (width - 2. * GUTTER).max(0.);
+    super::covers::preload_pair(now, side_f, window, cx);
+    let deck_active = is_crossfading || super::covers::is_deck_active(window, cx);
     let pager = pager::following(
         "classic-pager",
         playing,
-        state.queue.playing_row_id,
+        playing_row_id,
         count,
+        deck_active,
         window,
         cx,
     );
@@ -251,7 +257,13 @@ fn artwork(
                     // so hiding the static cover underneath eliminates double-cover & flicker completely.
                     div().size(px(side)).child(hero)
                 } else {
-                    let cover = cover_view("classic-cover", picture, side, sleeve, accent);
+                    let cover = crate::components::now_playing::cover_instant(
+                        "classic-cover",
+                        picture,
+                        side,
+                        sleeve,
+                        accent,
+                    );
                     let frame = video.as_ref().map(|(video, shape)| VideoFrame {
                         place: gpui_kit::size(px(side), px(side)),
                         shape: *shape,

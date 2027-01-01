@@ -413,14 +413,6 @@ pub fn about(rows: &Rows, checking: bool) -> SettingGroup {
     }
     group
         .row(link("author", t!(author), t!(maxrave_dev), AUTHOR))
-        .row(link("follow-x", t!(follow_me_on_x), words::X_HANDLE, X))
-        .row(link(
-            "developer-blog",
-            t!(developer_blog),
-            t!(developer_blog_tagline),
-            BLOG,
-        ))
-        .row(link("sponsor", t!(buy_me_a_coffee), t!(donation), SPONSOR))
         .row(
             SettingItem::new(
                 "libraries",

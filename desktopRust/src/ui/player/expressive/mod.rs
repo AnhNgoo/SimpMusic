@@ -235,13 +235,19 @@ fn covers(
     let ground = Theme::current(cx).scheme.surface;
     let state = now.read(cx);
     let (tracks, playing) = (state.tracks.clone(), state.index());
+    let playing_row_id = state.queue.playing_row_id;
     let enabled = state.player.repeat != Repeat::One && !tracks.is_empty();
+    let is_crossfading = state.player.is_crossfading;
     let count = tracks.len().max(1);
+    let side_f = (width - 2. * GUTTER).max(0.);
+    super::covers::preload_pair(now, side_f, window, cx);
+    let deck_active = is_crossfading || super::covers::is_deck_active(window, cx);
     let turning = pager::following(
         "expressive-pager",
         playing,
-        state.queue.playing_row_id,
+        playing_row_id,
         count,
+        deck_active,
         window,
         cx,
     );

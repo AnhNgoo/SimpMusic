@@ -108,6 +108,43 @@ pub enum Sleeve {
     Hidden(f32),
 }
 
+/// A cover in the middle of its square `side`, in the shadow it throws, painted immediately with no placeholder fade.
+pub fn cover_instant(
+    id: impl Into<ElementId>,
+    picture: Picture,
+    side: f32,
+    sleeve: Sleeve,
+    glow: Hsla,
+) -> Div {
+    const EDGE: f32 = 3.;
+    let width = (side - 2. * EDGE).max(0.);
+    let (width, height) = match sleeve {
+        Sleeve::Square => (width, width),
+        Sleeve::Wide => (width, width * 9. / 16.),
+        Sleeve::Hidden(shape) => (width.min(width * shape), width.min(width / shape)),
+    };
+    let shown = !matches!(sleeve, Sleeve::Hidden(_));
+    div()
+        .size(px(side))
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(
+            div()
+                .p(px(EDGE))
+                .rounded(px(ARTWORK_RADIUS))
+                .shadow(vec![
+                    BoxShadow::new(px(0.), px(1.5), glow.opacity(0.6 * glow.a)).blur_radius(px(4.)),
+                ])
+                .child(
+                    div()
+                        .w(px(width))
+                        .h(px(height))
+                        .children(shown.then(|| picture.paint(id, ARTWORK_RADIUS).bare().fade(0.0))),
+                ),
+        )
+}
+
 /// A cover in the middle of its square `side`, in the shadow it throws.
 pub fn cover(
     id: impl Into<ElementId>,

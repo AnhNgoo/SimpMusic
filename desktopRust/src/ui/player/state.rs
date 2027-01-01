@@ -242,7 +242,7 @@ impl NowPlaying {
         format!("-{}", format_duration((length - played).max(0)))
     }
 
-    fn cover(&self, by: isize) -> Option<String> {
+    pub(super) fn cover(&self, by: isize) -> Option<String> {
         let queued = self
             .index()
             .checked_add_signed(by)

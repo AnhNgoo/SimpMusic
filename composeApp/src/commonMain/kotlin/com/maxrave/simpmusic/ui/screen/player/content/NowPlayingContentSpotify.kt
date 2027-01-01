@@ -416,7 +416,7 @@ fun NowPlayingContentSpotify(
                             // falls back to a flat dark void during a swipe.
                             // The CURRENT page deliberately skips this layer so the existing
                             // gradient / canvas on the Column stays visible.
-                            if (!isCurrentArtworkPage && pageTrack != null) {
+                            if (!isCurrentArtworkPage && pageTrack != null && state.artworkPagerState.isScrollInProgress && state.crossfadeDeck?.active != true) {
                                 // Palette is fed by Layer 2's adjacent-thumbnail AsyncImage
                                 // (see below) so the gradient color stays consistent with
                                 // the bitmap actually painted for that page.
@@ -563,12 +563,14 @@ fun NowPlayingContentSpotify(
                                         var artworkUrl by remember(state.screenData.thumbnailURL) {
                                             mutableStateOf(state.screenData.thumbnailURL)
                                         }
+                                        val deckActive = state.crossfadeDeck?.active == true
                                         Box(
                                             contentAlignment = Alignment.Center,
                                             modifier =
                                                 Modifier
                                                     .align(Alignment.Center)
                                                     .background(Color.Transparent)
+                                                    .alpha(if (deckActive) 0f else 1f)
                                                     .shadow(
                                                         elevation = 3.dp,
                                                         shape = ArtworkShape,
@@ -584,6 +586,7 @@ fun NowPlayingContentSpotify(
                                                     ImageRequest
                                                         .Builder(LocalPlatformContext.current)
                                                         .data(artworkUrl)
+                                                        .memoryCacheKey(artworkUrl + "BIGGER")
                                                         .diskCachePolicy(CachePolicy.ENABLED)
                                                         .diskCacheKey(artworkUrl + "BIGGER")
                                                         .crossfade(550)
@@ -623,6 +626,12 @@ fun NowPlayingContentSpotify(
                                                         ).alpha(
                                                             if (!state.screenData.isVideo || !state.shouldShowVideo) 1f else 0f,
                                                         ),
+                                            )
+                                        }
+                                        if (deckActive) {
+                                            CrossfadeDeckSlot(
+                                                state = state.crossfadeDeck,
+                                                modifier = Modifier.fillMaxSize().padding(3.dp),
                                             )
                                         }
 

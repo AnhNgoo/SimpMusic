@@ -180,6 +180,8 @@ class NowPlayingContentState(
      * at startup is still being rebuilt: the same id the comments sheet uses.
      */
     val videoId: String? = null,
+    /** Dual-cover crossfade deck state; each style hides its static cover while [CrossfadeDeckState.active]. */
+    val crossfadeDeck: CrossfadeDeckState? = null,
 )
 
 /**

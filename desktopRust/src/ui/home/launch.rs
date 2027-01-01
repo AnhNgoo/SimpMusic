@@ -67,6 +67,7 @@ enum Request {
 }
 
 /// Which request the start numbered `opened` comes with.
+#[cfg_attr(not(test), allow(dead_code))]
 fn request(opened: i32, shares_lyrics: bool, blog_seen: bool, starred: bool) -> Option<Request> {
     if (10..=50).contains(&opened) && opened % 10 == 0 {
         Some(Request::Review)
@@ -159,25 +160,19 @@ impl Launch {
         });
     }
 
-    fn learn(&mut self, facts: &Facts, cx: &mut Context<Self>) {
-        self.request = request(
-            facts.open_app_time,
-            facts.shares_lyrics,
-            facts.blog_seen,
-            facts.footguns_starred,
-        );
-        if !std::mem::replace(&mut self.known, true) {
-            self.log_in = facts.log_in_alert;
-        }
-        if !std::mem::replace(&mut cx.global_mut::<Session>().promo_decided, true) {
-            self.decide(cx);
-        } else if self.deciding.is_ready() {
-            self.decided = true;
-        }
+    fn learn(&mut self, _facts: &Facts, cx: &mut Context<Self>) {
+        // Personal AG Player build: suppress upstream review, blog, footguns, share-lyrics,
+        // and remote promo banners while keeping GPL-3.0 attribution intact in Credits/About.
+        self.request = None;
+        self.log_in = false;
+        self.known = true;
+        self.decided = true;
+        cx.global_mut::<Session>().promo_decided = true;
         cx.notify();
     }
 
     /// Once in a start of the app, and over as soon as the user is busy or somewhere else.
+    #[allow(dead_code)]
     fn decide(&mut self, cx: &mut Context<Self>) {
         let window = self.window;
         self.deciding = cx.spawn(async move |launch, cx| {

@@ -1002,11 +1002,13 @@ private fun AppleMusicArtworkPage(
                 ImageRequest
                     .Builder(LocalPlatformContext.current)
                     .data(artworkUrl)
+                    .memoryCacheKey(artworkUrl + "BIGGER")
                     .diskCachePolicy(CachePolicy.ENABLED)
                     .diskCacheKey(artworkUrl + "BIGGER")
                     .crossfade(550)
                     .build()
-            val coverAlpha = if (pageShowsFullscreen) 0f else 1f - clipAlpha
+            val deckActive = state.crossfadeDeck?.active == true
+            val coverAlpha = if (pageShowsFullscreen || deckActive) 0f else 1f - clipAlpha
             Box(
                 modifier =
                     Modifier
@@ -1040,6 +1042,13 @@ private fun AppleMusicArtworkPage(
                             .alpha(coverAlpha)
                             .appleMusicVerticalFadeEdges(topFade = topFade, bottomFade = artworkFade),
                 )
+                if (deckActive) {
+                    CrossfadeDeckSlot(
+                        state = state.crossfadeDeck,
+                        modifier = Modifier.fillMaxSize(),
+                        edgeFade = { appleMusicVerticalFadeEdges(topFade = topFade, bottomFade = artworkFade) },
+                    )
+                }
             }
             if (pageShowsClip && animatedArtwork != null) {
                 // No band blur: the frame starts below the status bar, and AppleMusicMainView lays the

@@ -479,27 +479,12 @@ fun HomeScreen(
     }
     LaunchedEffect(openAppTime, shareLyricsPermissions) {
         Logger.w("HomeScreen", "openAppTime: $openAppTime, shareLyricsPermissions: $shareLyricsPermissions")
-        if (openAppTime >= 10 && openAppTime % 10 == 0 && openAppTime <= 50) {
-            showReviewDialog = true
-        } else if ((openAppTime == 1 || openAppTime % 15 == 0) && openAppTime <= 60 && !shareLyricsPermissions) {
-            showRequestShareLyricsPermissions = true
-        } else if (openAppTime == 5) {
-            // Blog promo: one-shot after 5 app opens, bump key suffix to re-promote later
-            if (sharedViewModel.getString(BLOG_PROMO_KEY) != "true") {
-                showBlogPromoDialog = true
-            }
-        } else if (openAppTime % 10 == 6 &&
-            openAppTime <= 46 &&
-            sharedViewModel.getString(FOOTGUNS_STAR_KEY) != "true"
-        ) {
-            // kotlin-footguns star prompt: 6, 16, 26, 36, 46 - one open after each review milestone,
-            // and clear of the share-lyrics (15, 45) and blog-promo (5) milestones
-            showFootgunsDialog = true
-        } else {
-            showReviewDialog = false
-            showFootgunsDialog = false
-            showRequestShareLyricsPermissions = false
-        }
+        // Personal AG Player build: suppress upstream review, blog promo, star prompt, and startup
+        // lyrics-share popups while keeping full GPL-3.0 attribution intact in Credits/About.
+        showReviewDialog = false
+        showBlogPromoDialog = false
+        showFootgunsDialog = false
+        showRequestShareLyricsPermissions = false
     }
 
     val shouldStartPaginate =
@@ -606,50 +591,10 @@ fun HomeScreen(
     // first banner this version has not shown yet.
     var promoDecisionDone by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        // Home's tooltips wait until this decision is over, and for the banner it picks.
-        try {
-            if (promoLaunchDecided) return@LaunchedEffect
-            // Marked at the start, not the end: leaving Home cancels this for good (by then the user is
-            // busy elsewhere), and a value written while Home is being left would not be saved.
-            promoLaunchDecided = true
-            snapshotFlow { openAppTime }.first { it > 0 }
-            delay(PROMO_SETTLE_MS)
-            sharedViewModel.isCheckingUpdate.first { !it }
-            if (userStarted) {
-                Logger.i("Promo", "Skipped: the user started before the banner's turn")
-                return@LaunchedEffect
-            }
-            val localTracking = sharedViewModel.getLocalTrackingEnabled().first() == TRUE
-            val youTubeLoggedIn = sharedViewModel.getYouTubeLoggedIn().first() == TRUE
-            val shown = sharedViewModel.shownPromos()
-            val promos = sharedViewModel.cachedPromos().first()
-            val os = osRequirementOf(getPlatform().osName())
-            val eligible = eligiblePromos(promos, VersionManager.getVersionName(), language, localTracking, youTubeLoggedIn, os)
-            val banner =
-                eligible
-                    .firstOrNull { (promo, _) -> promo.id.orEmpty() !in shown }
-                    ?.let { (promo, url) -> PromoBannerData(id = promo.id.orEmpty(), imageUrl = url, link = promo.link.orEmpty()) }
-            when {
-                banner == null ->
-                    Logger.i(
-                        "Promo",
-                        "Nothing to show: ${eligible.size} of ${promos.size} banners usable here " +
-                            "(local tracking ${if (localTracking) "on" else "off"}, " +
-                            "YouTube ${if (youTubeLoggedIn) "signed in" else "signed out"}), " +
-                            "already shown in ${VersionManager.getVersionName()}: $shown",
-                    )
-
-                userStarted -> Logger.i("Promo", "Skipped ${banner.id}: the user started before its turn")
-
-                else -> {
-                    Logger.i("Promo", "Picked ${banner.id}, waiting for its turn")
-                    promoBanner = banner
-                }
-            }
-    
-        } finally {
-            promoDecisionDone = true
-        }
+        // Personal AG Player build: suppress upstream remote promo banners.
+        promoLaunchDecided = true
+        promoBanner = null
+        promoDecisionDone = true
     }
     // Everything that keeps the banner off screen: any other dialog (it waits its turn behind them),
     // Now Playing, and Home not being in front. On Desktop that only asks for a showing window: one

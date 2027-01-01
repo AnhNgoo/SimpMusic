@@ -322,6 +322,7 @@ internal fun ExpressiveArtworkCardPage(
             )
             // While the canvas covers the page the card hides (alpha 0) but keeps its
             // layout slot occupied — Classic's exact approach, so nothing below moves.
+            val deckActive = isCurrentArtworkPage && state.crossfadeDeck?.active == true
             Box(
                 modifier =
                     Modifier
@@ -331,11 +332,11 @@ internal fun ExpressiveArtworkCardPage(
                         .aspectRatio(state.expressiveCardSlotRatio())
                         .wrapContentSize()
                         .aspectRatio(cardAspectRatio)
-                        .clip(ArtworkCardShape)
-                        .background(colorScheme.surfaceContainer),
+                        .clip(if (deckActive) androidx.compose.ui.graphics.RectangleShape else ArtworkCardShape)
+                        .background(if (deckActive) Color.Transparent else colorScheme.surfaceContainer),
             ) {
                 if (isCurrentArtworkPage) {
-                    // Live artwork — kept composed even under canvas/video (alpha 0) so
+                    // Live artwork — kept composed even under canvas/video/crossfade deck (alpha 0) so
                     // onSuccess keeps feeding the palette that drives the whole scheme.
                     // The artwork URL that is actually loading. `maxresdefault.jpg` — the fallback
                     // artworkUri many video tracks carry — only EXISTS for videos with an HD
@@ -352,6 +353,7 @@ internal fun ExpressiveArtworkCardPage(
                             ImageRequest
                                 .Builder(LocalPlatformContext.current)
                                 .data(artworkUrl)
+                                .memoryCacheKey(artworkUrl + "BIGGER")
                                 .diskCachePolicy(CachePolicy.ENABLED)
                                 .diskCacheKey(artworkUrl + "BIGGER")
                                 .crossfade(550)
@@ -381,9 +383,15 @@ internal fun ExpressiveArtworkCardPage(
                                         Modifier.fillMaxSize()
                                     },
                                 ).alpha(
-                                    if (pageHasCanvas || (state.screenData.isVideo && state.shouldShowVideo)) 0f else 1f,
+                                    if (deckActive || pageHasCanvas || (state.screenData.isVideo && state.shouldShowVideo)) 0f else 1f,
                                 ),
                     )
+                    if (deckActive) {
+                        CrossfadeDeckSlot(
+                            state = state.crossfadeDeck,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
 
                     // Inline video player — same condition as Classic, rendered inside the card.
                     // Fully qualified: the outer Column's ColumnScope.AnimatedVisibility member

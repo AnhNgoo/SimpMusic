@@ -116,7 +116,7 @@ import com.maxrave.simpmusic.ui.navigation.destination.home.ListenTogetherDestin
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.LoginDestination
 import com.maxrave.simpmusic.ui.navigation.destination.player.FullscreenDestination
-import com.maxrave.simpmusic.ui.screen.player.content.CrossfadeHeroOverlay
+import com.maxrave.simpmusic.ui.screen.player.content.CrossfadeDeckState
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentActions
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentAppleMusic
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentSoundCloud
@@ -126,6 +126,7 @@ import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentState
 import com.maxrave.simpmusic.ui.screen.player.content.PlayerBackdropColor
 import com.maxrave.simpmusic.ui.screen.player.content.fullscreenCanvas
 import com.maxrave.simpmusic.ui.screen.player.content.rememberCrossfadeCovers
+import com.maxrave.simpmusic.ui.screen.player.content.rememberCrossfadeDeckState
 import com.maxrave.simpmusic.ui.screen.player.content.rememberCrossfadeLight
 import com.maxrave.simpmusic.ui.screen.player.content.rememberSliderHandover
 import com.maxrave.simpmusic.ui.screen.player.content.toAudioQualityLabel
@@ -325,7 +326,7 @@ fun NowPlayingScreenContent(
                 // feedback. A jump of many pages is not: trimming a radio queue's history drops the
                 // current track's index by dozens without changing the track, and animating that
                 // flings the pager through dozens of covers to land on the same song.
-                if (!sameRow && abs(target - artworkPagerState.currentPage) <= 1) {
+                if (!sameRow && !timelineState.isCrossfading && abs(target - artworkPagerState.currentPage) <= 1) {
                     artworkPagerState.animateScrollToPage(target)
                 } else {
                     artworkPagerState.scrollToPage(target)
@@ -506,10 +507,12 @@ fun NowPlayingScreenContent(
 
     LaunchedEffect(Unit) {
         snapshotFlow { paletteState.palette }
+            .filterNotNull()
             .distinctUntilChanged()
             .collectLatest {
-                spotShadowColor = it.getColorFromPalette()
-                startColor.animateTo(it.getColorFromPalette())
+                val color = it.getColorFromPalette()
+                spotShadowColor = color
+                startColor.animateTo(color)
                 // Lands on the same backdrop colour the fade and the area below the gradient
                 // use, so the palette ramp resolves into the surface instead of a black patch.
                 endColor.animateTo(PlayerBackdropColor)
@@ -540,8 +543,32 @@ fun NowPlayingScreenContent(
         }
     }
 
+    val dataStoreManager: DataStoreManager = koinInject()
+    val crossfadeCoverUi by dataStoreManager
+        .getString("crossfade_cover_ui")
+        .map { it != DataStoreManager.FALSE }
+        .collectAsStateWithLifecycle(initialValue = true)
     val crossfadeLight = rememberCrossfadeLight { startColor.value }
-    val (outgoingCover, incomingCover) =
+    val prevTrack = artworkQueue.getOrNull(currentOrderIndex - 1)
+    val currentTrack = artworkQueue.getOrNull(currentOrderIndex)
+    val nextTrack = artworkQueue.getOrNull(currentOrderIndex + 1)
+    val prevCoverUrl = prevTrack?.thumbnails?.maxByOrNull { it.width * it.height }?.url
+    val currentQueueCoverUrl = currentTrack?.thumbnails?.maxByOrNull { it.width * it.height }?.url
+    val nextCoverUrl = nextTrack?.thumbnails?.maxByOrNull { it.width * it.height }?.url
+    val crossfadeDeck =
+        rememberCrossfadeDeckState(
+            enabled = crossfadeCoverUi && !screenDataState.isVideo && screenDataState.canvasData == null,
+            crossfading = timelineState.isCrossfading,
+            videoId = commentsVideoId ?: nowPlayingVideoId,
+            coverUrl = screenDataState.thumbnailURL,
+            currentQueueCoverUrl = currentQueueCoverUrl,
+            prevVideoId = prevTrack?.videoId,
+            prevCoverUrl = prevCoverUrl,
+            nextVideoId = nextTrack?.videoId,
+            nextCoverUrl = nextCoverUrl,
+            accentColor = startColor.value,
+        )
+    val (fallbackOutgoingCover, fallbackIncomingCover) =
         rememberCrossfadeCovers(crossfading = timelineState.isCrossfading, videoId = commentsVideoId) { offset ->
             artworkQueue
                 .getOrNull(currentOrderIndex + offset)
@@ -550,6 +577,8 @@ fun NowPlayingScreenContent(
                 ?.url
                 ?: screenDataState.thumbnailURL.takeIf { offset == 0 }
         }
+    val outgoingCover = crossfadeDeck.outgoingCoverUrl ?: fallbackOutgoingCover
+    val incomingCover = crossfadeDeck.incomingCoverUrl ?: fallbackIncomingCover
 
     // Show ControlLayout Or Show Artist Badge
     var showHideControlLayout by rememberSaveable {
@@ -693,6 +722,7 @@ fun NowPlayingScreenContent(
             lyricsOffsetMs = lyricsOffsetMs.toLong(),
             videoAspectRatio = rememberVideoAspectRatio(MAIN_PLAYER) ?: 16f / 9,
             videoId = commentsVideoId,
+            crossfadeDeck = crossfadeDeck,
         )
     val actions =
         NowPlayingContentActions(
@@ -1018,11 +1048,23 @@ fun NowPlayingScreenContent(
         )
     }
 
-    val dataStoreManager: DataStoreManager = koinInject()
-    val crossfadeCoverUi by dataStoreManager
-        .getString("crossfade_cover_ui")
-        .map { it != DataStoreManager.FALSE }
-        .collectAsStateWithLifecycle(initialValue = true)
+    // Preload current + queue cover + next cover into Coil memory cache BEFORE crossfade starts.
+    val platformCtx = coil3.compose.LocalPlatformContext.current
+    LaunchedEffect(screenDataState.thumbnailURL, currentQueueCoverUrl, nextCoverUrl) {
+        listOfNotNull(screenDataState.thumbnailURL, currentQueueCoverUrl, nextCoverUrl).distinct().forEach { url ->
+            if (url.isNotBlank()) {
+                coil3.SingletonImageLoader.get(platformCtx).enqueue(
+                    coil3.request.ImageRequest
+                        .Builder(platformCtx)
+                        .data(url)
+                        .memoryCacheKey(url + "BIGGER")
+                        .diskCacheKey(url + "BIGGER")
+                        .diskCachePolicy(coil3.request.CachePolicy.ENABLED)
+                        .build(),
+                )
+            }
+        }
+    }
     Box(modifier = Modifier.fillMaxSize()) {
         when (nowPlayingStyle) {
             DataStoreManager.NOW_PLAYING_STYLE_M3_EXPRESSIVE ->
@@ -1049,19 +1091,5 @@ fun NowPlayingScreenContent(
                     actions = actions,
                 )
         }
-        CrossfadeHeroOverlay(
-            enabled = crossfadeCoverUi && !screenDataState.isVideo,
-            crossfading = timelineState.isCrossfading,
-            progress = timelineState.crossfadeProgress,
-            outgoingCover = outgoingCover,
-            incomingCover = incomingCover,
-            accentColor = startColor.value,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 88.dp, start = 20.dp, end = 20.dp)
-                    .height(340.dp)
-                    .align(Alignment.TopCenter),
-        )
     }
 }
